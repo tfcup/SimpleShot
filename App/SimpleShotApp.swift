@@ -155,7 +155,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     private func pinCapture(_ image: CGImage, in frame: CGRect) {
         finishCapture()
-        let panel = PinnedCapturePanel(image: image, frame: frame)
+        let panel = PinnedCapturePanel(image: image, frame: frame, annotationStyle: settings.capture.annotationStyle)
         panel.delegate = self
         pinnedPanels.append(panel)
         panel.orderFrontRegardless()

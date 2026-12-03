@@ -51,9 +51,9 @@ final class CaptureWindow: NSWindow {
         switch (event.keyCode, modifiers, event.charactersIgnoringModifiers?.lowercased()) {
         case (53, _, _) where surface.isSelectingText: surface.stopTextSelection()
         case (53, _, _): perform(.cancel)
-        case (36, [], _), (76, [], _): perform(.copy)
+        case (36, [], _), (76, [], _): perform(.finish)
         case (_, .command, "c") where surface.isSelectingText: surface.copySelectedText()
-        case (_, .command, "c"): perform(.copy)
+        case (_, .command, "c"): perform(.finish)
         case (_, .command, "s"): perform(.save)
         case (_, .command, "z"): perform(.undo)
         case (_, [.command, .shift], "z"): perform(.redo)
@@ -83,7 +83,7 @@ final class CaptureWindow: NSWindow {
             onPin?(image, convertToScreen(surface.selectionRectInWindow))
         case .save: beginSaving()
         case .cancel: finish()
-        case .copy:
+        case .finish:
             guard let image = surface.imageForOutput() else { return }
             if ImageExporter.copy(image, to: .general) {
                 finish()

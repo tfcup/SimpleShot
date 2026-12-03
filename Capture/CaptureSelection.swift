@@ -44,6 +44,11 @@ struct CaptureSelection {
     private var drag: Drag?
     let bounds: CGRect
 
+    init(bounds: CGRect, selectsEntireImage: Bool = false) {
+        self.bounds = bounds
+        if selectsEntireImage { rect = bounds }
+    }
+
     var isDragging: Bool { drag != nil }
     var isValid: Bool { rect.width >= Self.minimum && rect.height >= Self.minimum }
     var handleRadius: CGFloat { min(7, min(rect.width, rect.height) / 4) }

@@ -121,6 +121,16 @@
         }
       }
     },
+    "取消编辑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel Editing"
+          }
+        }
+      }
+    },
     "取消截图": {
       "localizations": {
         "en": {
@@ -297,6 +307,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Screenshot Shortcut"
+          }
+        }
+      }
+    },
+    "应用修改": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply Changes"
           }
         }
       }
@@ -707,6 +727,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Blue"
+          }
+        }
+      }
+    },
+    "编辑钉图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Pinned Screenshot"
           }
         }
       }

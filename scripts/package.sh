@@ -21,6 +21,7 @@ fail() {
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 output_dir="$repo_root/dist"
+layout_file="$repo_root/scripts/dmg-layout.DS_Store"
 app_bundle=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -121,10 +122,11 @@ validate_app "$app_bundle"
 release_version="$(plist_value "$app_bundle" CFBundleShortVersionString)"
 release_build="$(plist_value "$app_bundle" CFBundleVersion)"
 
-# Verify the actual app inside the read-only distribution image.
+# Finder reads the saved icon view and positions from the volume root.
 mkdir "$stage_dir/payload" "$mount_dir"
 ditto "$app_bundle" "$stage_dir/payload/SimpleShot.app"
 ln -s /Applications "$stage_dir/payload/Applications"
+cp "$layout_file" "$stage_dir/payload/.DS_Store"
 hdiutil create -srcfolder "$stage_dir/payload" -volname SimpleShot -fs HFS+ -format UDZO "$stage_dir/$image_name"
 hdiutil verify "$stage_dir/$image_name"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$stage_dir/$image_name"
@@ -132,6 +134,7 @@ image_mounted=true
 validate_app "$mount_dir/SimpleShot.app"
 [[ -L "$mount_dir/Applications" && "$(readlink "$mount_dir/Applications")" == /Applications ]] ||
     fail "Expected the Applications install shortcut in the disk image."
+cmp -s "$layout_file" "$mount_dir/.DS_Store" || fail "Expected the saved Finder layout in the disk image."
 diskutil eject "$mount_dir"
 image_mounted=false
 (

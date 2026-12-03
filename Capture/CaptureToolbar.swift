@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class CaptureToolbar: NSVisualEffectView {
     enum Action: Int {
-        case selection, rectangle, arrow, text, undo, redo, ocr, fullText, pin, save, cancel, copy, commitText
+        case selection, rectangle, arrow, text, undo, redo, ocr, fullText, pin, save, cancel, finish, commitText
     }
 
     var onAction: ((Action) -> Void)?
@@ -17,8 +17,8 @@ final class CaptureToolbar: NSVisualEffectView {
     private let widths = Annotation.Style.lineWidths
     private let sizes = Annotation.Style.fontSizes
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    init(editsPinnedImage: Bool = false) {
+        super.init(frame: .zero)
         material = .hudWindow
         blendingMode = .withinWindow
         state = .active
@@ -29,19 +29,25 @@ final class CaptureToolbar: NSVisualEffectView {
         let actions = NSStackView()
         actions.spacing = 3
         actions.detachesHiddenViews = true
-        let items: [(Action, String, LocalizedStringResource, String?)] = [
-            (Action.selection, "cursorarrow", "选区", "V"),
+        var items: [(Action, String, LocalizedStringResource, String?)] = [
             (.rectangle, "rectangle", "矩形", "R"),
             (.arrow, "arrow.up.right", "箭头", "A"),
             (.text, "textformat", "文字", "T"),
             (.undo, "arrow.uturn.backward", "撤销", "⌘Z"),
-            (.redo, "arrow.uturn.forward", "重做", "⇧⌘Z"),
-            (.ocr, "text.viewfinder", "文字识别", "O"),
-            (.pin, "pin", "钉在桌面", nil),
-            (.save, "square.and.arrow.down", "保存 PNG", "⌘S"),
-            (.cancel, "xmark", "取消截图", "Esc"),
-            (.copy, "checkmark", "复制截图", "Enter")
+            (.redo, "arrow.uturn.forward", "重做", "⇧⌘Z")
         ]
+        if editsPinnedImage {
+            items += [(.cancel, "xmark", "取消编辑", "Esc"), (.finish, "checkmark", "应用修改", "Enter")]
+        } else {
+            items.insert((.selection, "cursorarrow", "选区", "V"), at: 0)
+            items += [
+                (.ocr, "text.viewfinder", "文字识别", "O"),
+                (.pin, "pin", "钉在桌面", nil),
+                (.save, "square.and.arrow.down", "保存 PNG", "⌘S"),
+                (.cancel, "xmark", "取消截图", "Esc"),
+                (.finish, "checkmark", "复制截图", "Enter")
+            ]
+        }
         for (action, symbol, title, hint) in items {
             let button = makeButton(action, symbol: symbol, title: title, hint: hint)
             button.widthAnchor.constraint(equalToConstant: 28).isActive = true
@@ -60,9 +66,12 @@ final class CaptureToolbar: NSVisualEffectView {
         fontSize.selectItem(at: 1)
         configure(fontSize, name: "字号")
 
-        let fullText = makeButton(.fullText, symbol: nil, title: "复制全文", hint: "⇧C")
+        [color, lineWidth, fontSize].forEach { options.addArrangedSubview($0) }
+        if !editsPinnedImage {
+            options.addArrangedSubview(makeButton(.fullText, symbol: nil, title: "复制全文", hint: "⇧C"))
+        }
         let commitText = makeButton(.commitText, symbol: nil, title: "完成文字", hint: "⌘Enter")
-        [color, lineWidth, fontSize, fullText, commitText].forEach { options.addArrangedSubview($0) }
+        options.addArrangedSubview(commitText)
 
         stack.orientation = .vertical
         stack.alignment = .trailing
@@ -82,7 +91,7 @@ final class CaptureToolbar: NSVisualEffectView {
         fontSize.selectItem(at: sizes.firstIndex(of: style.fontSize) ?? 1)
     }
 
-    func update(canvas: AnnotationCanvas, isOCR: Bool, copyingFullText: Bool) {
+    func update(canvas: AnnotationCanvas, isOCR: Bool = false, copyingFullText: Bool = false) {
         let editing = canvas.isEditing
         let tool = canvas.tool
         let selectionLocked = canvas.canUndo
