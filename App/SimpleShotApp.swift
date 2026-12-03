@@ -64,6 +64,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         pinnedPanels.removeAll { $0 === panel }
     }
 
+    func windowDidMove(_ notification: Notification) {
+        (notification.object as? PinnedCapturePanel)?.positionEditingToolbar()
+    }
+
     func applicationDidChangeScreenParameters(_ notification: Notification) {
         guard !sessionScreens.isEmpty, !CaptureScreen.sameLayout(sessionScreens, CaptureScreen.current()) else { return }
         captureTask?.cancel()

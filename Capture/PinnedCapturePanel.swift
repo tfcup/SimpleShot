@@ -5,7 +5,9 @@ final class PinnedCapturePanel: NSPanel {
     private var image: CGImage
     private let imageView = DraggableImageView()
     private let annotationStyle: Annotation.Style
-    private var editor: PinnedCaptureEditor?
+    private var editing: (canvas: AnnotationCanvas, toolbar: CaptureToolbar, panel: NSPanel)?
+
+    override var canBecomeKey: Bool { editing != nil }
 
     init(image: CGImage, frame: CGRect, annotationStyle: Annotation.Style) {
         self.image = image
@@ -30,91 +32,75 @@ final class PinnedCapturePanel: NSPanel {
         closeItem.target = self
         menu.addItem(closeItem)
         imageView.menu = menu
-        contentView = imageView
+        let content = NSView(frame: CGRect(origin: .zero, size: self.frame.size))
+        imageView.frame = content.bounds
+        imageView.autoresizingMask = [.width, .height]
+        content.addSubview(imageView)
+        contentView = content
     }
 
     override func close() {
-        editor?.close()
+        endEditing()
         super.close()
     }
 
     @objc private func editPinnedImage() {
-        NSApp.activate()
-        if let editor {
-            editor.makeKeyAndOrderFront(nil)
+        if editing != nil {
+            makeKeyAndOrderFront(nil)
             return
         }
-        guard let screen = screen ?? NSScreen.main else { return }
-        let editor = PinnedCaptureEditor(image: image, size: frame.size, visibleFrame: screen.visibleFrame,
-                                         annotationStyle: annotationStyle)
-        editor.onApply = { [weak self] image in
-            guard let self else { return }
-            self.image = image
-            imageView.image = NSImage(cgImage: image, size: frame.size)
-        }
-        editor.onClose = { [weak self] in self?.editor = nil }
-        self.editor = editor
-        editor.makeKeyAndOrderFront(nil)
-    }
-
-    private final class DraggableImageView: NSImageView {
-        // Start dragging on the first click, even when another app is active.
-        override var mouseDownCanMoveWindow: Bool { true }
-        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    }
-}
-
-/// Edits a pinned image independently of the screen capture session.
-@MainActor
-private final class PinnedCaptureEditor: NSPanel {
-    private let image: CGImage
-    private let selection: CaptureSelection
-    private let canvas: AnnotationCanvas
-    private let editingToolbar = CaptureToolbar(editsPinnedImage: true)
-    var onApply: ((CGImage) -> Void)?
-    var onClose: (() -> Void)?
-
-    init(image: CGImage, size: CGSize, visibleFrame: CGRect, annotationStyle: Annotation.Style) {
-        self.image = image
-        let scale = min(1, (visibleFrame.width - 48) / size.width, (visibleFrame.height - 120) / size.height)
-        let previewSize = CGSize(width: size.width * scale, height: size.height * scale)
-        let contentSize = CGSize(width: max(previewSize.width, 300) + 24, height: previewSize.height + 80)
-        let canvasBounds = CGRect(origin: .zero, size: previewSize)
-        selection = CaptureSelection(bounds: canvasBounds, selectsEntireImage: true)
-        let imageFrame = CGRect(x: (contentSize.width - previewSize.width) / 2, y: 68,
-                                width: previewSize.width, height: previewSize.height)
-        canvas = AnnotationCanvas(frame: imageFrame)
-        super.init(contentRect: CGRect(origin: .zero, size: contentSize), styleMask: [.titled, .closable],
-                   backing: .buffered, defer: false)
-        title = String(localized: "编辑钉图")
-        isReleasedWhenClosed = false
-        level = .floating
-        setFrameOrigin(CGPoint(x: visibleFrame.midX - frame.width / 2, y: visibleFrame.midY - frame.height / 2))
-
-        let content = NSView(frame: CGRect(origin: .zero, size: contentSize))
-        let preview = NSImageView(frame: imageFrame)
-        preview.image = NSImage(cgImage: image, size: previewSize)
-        preview.imageScaling = .scaleAxesIndependently
-        content.addSubview(preview)
+        guard let content = contentView else { return }
+        let canvas = AnnotationCanvas(frame: imageView.frame)
+        canvas.autoresizingMask = imageView.autoresizingMask
         canvas.wantsLayer = true
         canvas.style = annotationStyle
+        canvas.menu = imageView.menu
         canvas.onChange = { [weak self] in self?.updateToolbar() }
         content.addSubview(canvas)
-        editingToolbar.applyInitialStyle(annotationStyle)
-        editingToolbar.onStyleChange = { [weak self] in self?.canvas.style = $0 }
-        editingToolbar.onAction = { [weak self] in self?.perform($0) }
-        content.addSubview(editingToolbar)
-        contentView = content
+
+        let toolbar = CaptureToolbar(editsPinnedImage: true)
+        toolbar.blendingMode = .behindWindow
+        toolbar.applyInitialStyle(annotationStyle)
+        toolbar.onStyleChange = { [weak canvas] in canvas?.style = $0 }
+        toolbar.onAction = { [weak self] in self?.perform($0) }
+
+        // The child hosts only the toolbar, so even a tiny pin keeps its original frame.
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: true)
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.level = level
+        panel.contentView = toolbar
+        editing = (canvas, toolbar, panel)
         updateToolbar()
+        addChildWindow(panel, ordered: .above)
+        makeKeyAndOrderFront(nil)
     }
 
-    override func close() {
-        super.close()
-        onClose?()
+    func positionEditingToolbar() {
+        guard let editing, let screen = screen ?? NSScreen.main else { return }
+        let visible = screen.visibleFrame
+        let size = editing.toolbar.frame.size
+        let gap: CGFloat = 6
+        let below = frame.minY - gap - size.height
+        let above = frame.maxY + gap
+        let preferredY: CGFloat
+        if below >= visible.minY {
+            preferredY = below
+        } else if above + size.height <= visible.maxY {
+            preferredY = above
+        } else {
+            preferredY = frame.minY + gap
+        }
+        let x = max(visible.minX, min(frame.maxX - size.width, visible.maxX - size.width))
+        let y = max(visible.minY, min(preferredY, visible.maxY - size.height))
+        editing.panel.setFrame(CGRect(origin: CGPoint(x: x, y: y), size: size), display: true)
     }
 
     override func sendEvent(_ event: NSEvent) {
-        guard event.type == .keyDown, !canvas.isEditing else {
+        guard event.type == .keyDown, let editing, !editing.canvas.isEditing else {
             super.sendEvent(event)
             return
         }
@@ -132,41 +118,67 @@ private final class PinnedCaptureEditor: NSPanel {
     }
 
     private func perform(_ action: CaptureToolbar.Action) {
+        guard let canvas = editing?.canvas else { return }
         switch action {
-        case .rectangle: setTool(.rectangle)
-        case .arrow: setTool(.arrow)
-        case .text: setTool(.text)
+        case .rectangle: setTool(.rectangle, on: canvas)
+        case .arrow: setTool(.arrow, on: canvas)
+        case .text: setTool(.text, on: canvas)
         case .undo:
             if !canvas.isEditing { canvas.undo() }
         case .redo:
             if !canvas.isEditing { canvas.redo() }
         case .commitText: _ = canvas.commitText()
-        case .cancel: close()
+        case .cancel: dismissEditing()
         case .finish:
             guard !canvas.isDrawing, canvas.commitText() else { return }
             if canvas.canUndo {
+                let selection = CaptureSelection(bounds: canvas.bounds, selectsEntireImage: true)
                 guard let updated = AnnotationRenderer.composite(image, selection: selection, annotations: canvas.annotations) else {
                     let alert = NSAlert()
                     alert.messageText = String(localized: "无法生成截图 · 请重试")
                     alert.beginSheetModal(for: self)
                     return
                 }
-                onApply?(updated)
+                image = updated
+                imageView.image = NSImage(cgImage: updated, size: imageView.bounds.size)
             }
-            close()
+            dismissEditing()
         default: break
         }
     }
 
-    private func setTool(_ tool: AnnotationTool) {
+    private func setTool(_ tool: AnnotationTool, on canvas: AnnotationCanvas) {
         guard canvas.commitText() else { return }
         canvas.tool = tool
         updateToolbar()
     }
 
     private func updateToolbar() {
-        guard let content = contentView else { return }
-        editingToolbar.update(canvas: canvas)
-        editingToolbar.setFrameOrigin(CGPoint(x: (content.bounds.width - editingToolbar.frame.width) / 2, y: 12))
+        guard let editing else { return }
+        editing.toolbar.update(canvas: editing.canvas)
+        positionEditingToolbar()
+    }
+
+    private func dismissEditing() {
+        endEditing()
+        if isKeyWindow {
+            // Release keyboard focus when the pin returns to display-only mode.
+            orderOut(nil)
+            orderFrontRegardless()
+        }
+    }
+
+    private func endEditing() {
+        guard let editing else { return }
+        self.editing = nil
+        removeChildWindow(editing.panel)
+        editing.panel.close()
+        editing.canvas.removeFromSuperview()
+    }
+
+    private final class DraggableImageView: NSImageView {
+        // Start dragging on the first click, even when another app is active.
+        override var mouseDownCanMoveWindow: Bool { true }
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     }
 }

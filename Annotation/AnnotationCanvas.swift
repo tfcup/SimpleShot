@@ -25,6 +25,7 @@ final class AnnotationCanvas: NSView {
     var canUndo: Bool { !annotations.isEmpty }
     var canRedo: Bool { !undone.isEmpty }
     override var isFlipped: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         tool == nil ? nil : super.hitTest(point)
