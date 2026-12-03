@@ -5,7 +5,7 @@ usage() {
     cat <<'HELP'
 Usage: scripts/package.sh [--app PATH] [--output DIRECTORY]
 
-Build and package SimpleShot for macOS ARM64. Without --app, a full Xcode
+Build a read-only SimpleShot DMG for macOS ARM64. Without --app, a full Xcode
 installation is required. An existing signed SimpleShot.app can be packaged
 with --app. The default output is dist/ and must not already exist.
 
@@ -52,15 +52,22 @@ version_pattern='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ -z "$release_build" || "$release_build" =~ ^[1-9][0-9]*$ ]] || fail "Expected a positive build number."
 [[ ! -e "$output_dir" && ! -L "$output_dir" ]] || fail "Output already exists: $output_dir. Choose a new --output directory."
 
-stage_dir="$(mktemp -d "${TMPDIR:-/tmp}/simpleshot-package.XXXXXX")"
-archive_name="SimpleShot-macos-arm64.zip"
+temporary_root="${TMPDIR:-/tmp}"
+stage_dir="$(mktemp -d "${temporary_root%/}/simpleshot-package.XXXXXX")"
+image_name="SimpleShot-macos-arm64.dmg"
+mount_dir="$stage_dir/mounted"
+image_mounted=false
 output_created=false
 output_ready=false
 
 cleanup() {
     if $output_created && ! $output_ready; then
-        /bin/rm -f -- "$output_dir/$archive_name" "$output_dir/SHA256SUMS"
+        /bin/rm -f -- "$output_dir/$image_name" "$output_dir/SHA256SUMS"
         rmdir -- "$output_dir" || true
+    fi
+    if $image_mounted && ! diskutil eject "$mount_dir"; then
+        printf 'Could not eject the disk image at %s. Temporary files were retained.\n' "$mount_dir" >&2
+        return 1
     fi
     /bin/rm -rf -- "$stage_dir"
 }
@@ -106,20 +113,26 @@ validate_app "$app_bundle"
 release_version="$(plist_value "$app_bundle" CFBundleShortVersionString)"
 release_build="$(plist_value "$app_bundle" CFBundleVersion)"
 
-# Round-trip the ZIP to verify the published archive preserves the signed bundle and resources.
-ditto -c -k --sequesterRsrc --keepParent "$app_bundle" "$stage_dir/$archive_name"
-ditto -x -k "$stage_dir/$archive_name" "$stage_dir/unpacked"
-validate_app "$stage_dir/unpacked/SimpleShot.app"
+# Verify the actual app inside the read-only distribution image.
+mkdir "$stage_dir/payload" "$mount_dir"
+ditto "$app_bundle" "$stage_dir/payload/SimpleShot.app"
+hdiutil create -srcfolder "$stage_dir/payload" -volname SimpleShot -fs HFS+ -format UDZO "$stage_dir/$image_name"
+hdiutil verify "$stage_dir/$image_name"
+hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$stage_dir/$image_name"
+image_mounted=true
+validate_app "$mount_dir/SimpleShot.app"
+diskutil eject "$mount_dir"
+image_mounted=false
 (
     cd "$stage_dir"
-    shasum -a 256 "$archive_name" > SHA256SUMS
+    shasum -a 256 "$image_name" > SHA256SUMS
     shasum -a 256 -c SHA256SUMS
 )
 
 mkdir -p "$(dirname "$output_dir")"
 mkdir -- "$output_dir" || fail "Could not reserve a new output directory: $output_dir"
 output_created=true
-cp "$stage_dir/$archive_name" "$stage_dir/SHA256SUMS" "$output_dir/"
+cp "$stage_dir/$image_name" "$stage_dir/SHA256SUMS" "$output_dir/"
 output_ready=true
 printf 'Packaged SimpleShot %s (%s)\n%s/%s\n%s/SHA256SUMS\n' \
-    "$release_version" "$release_build" "$output_dir" "$archive_name" "$output_dir"
+    "$release_version" "$release_build" "$output_dir" "$image_name" "$output_dir"

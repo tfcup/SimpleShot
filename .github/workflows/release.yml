@@ -66,18 +66,23 @@ jobs:
             -configuration Debug -destination 'platform=macOS,arch=arm64' \
             -derivedDataPath "$RUNNER_TEMP/SimpleShot"
 
-      - name: Package signed ARM64 Release
+      - name: Package ARM64 DMG
         shell: bash
         env:
           SIMPLESHOT_VERSION: ${{ steps.version.outputs.version }}
           SIMPLESHOT_BUILD_NUMBER: ${{ github.run_number }}
-        run: bash scripts/package.sh
+        run: |
+          bash scripts/package.sh
+          if [[ ! -f dist/SimpleShot-macos-arm64.dmg || ! -f dist/SHA256SUMS ]]; then
+            echo "The release tag must include the DMG packaging script." >&2
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SimpleShot-release
           path: |
-            dist/SimpleShot-macos-arm64.zip
+            dist/SimpleShot-macos-arm64.dmg
             dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 7
@@ -107,6 +112,6 @@ jobs:
             echo "The release tag changed after the build. Release was not published." >&2
             exit 1
           fi
-          gh release create "$RELEASE_TAG" SimpleShot-macos-arm64.zip SHA256SUMS \
-            --verify-tag --generate-notes --title "SimpleShot $RELEASE_TAG" \
+          gh release create "$RELEASE_TAG" SimpleShot-macos-arm64.dmg SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --title "SimpleShot $RELEASE_TAG" \
             --notes "Source commit: $SOURCE_COMMIT"

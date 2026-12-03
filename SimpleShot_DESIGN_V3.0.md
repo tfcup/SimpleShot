@@ -258,7 +258,7 @@ open "$HOME/Applications/SimpleShot.app"
 | M3 OCR | 中文/英文/混排、全文复制、原位拖选、重复复制、异步取消 |
 | M4 设置与适配 | 原生设置、快捷键冲突、Retina/多屏、深色、全屏 Space、本地 Release 部署 |
 | M5 稳定性 | 完成测试矩阵及性能测量，修复问题；不自动添加新功能 |
-| M6 图标与发布 | 集成图标；GitHub Actions 构建测试、生成 ZIP 和校验值、发布 Release；目标 Mac 下载安装及升级、回滚实测 |
+| M6 图标与发布 | 集成图标；GitHub Actions 构建测试、生成 DMG 和校验值、发布 Release；目标 Mac 下载安装及升级、回滚实测 |
 
 ### 验收矩阵
 
@@ -285,10 +285,10 @@ open "$HOME/Applications/SimpleShot.app"
 | T19 | 性能 | 按第 12 节记录实际指标与偏差 |
 | T20 | App 与菜单栏图标 | Finder、关于页、菜单栏、深浅色及小尺寸正常 |
 | T21 | CI | 推送或 PR 自动构建并执行单元测试；失败阻止发布 |
-| T22 | Release | 正式 tag 生成匹配版本的 ZIP、SHA-256；签名和架构核验通过 |
-| T23 | 下载安装 | 目标 Mac 校验、解包、安装、首次启动与截图授权成功 |
+| T22 | Release | 正式 tag 生成匹配版本的只读 DMG 和 SHA-256；映像可挂载，内置 App 的签名和架构核验通过 |
+| T23 | 下载安装 | 目标 Mac 校验 DMG、挂载、安装、推出映像、首次启动与截图授权成功 |
 | T24 | 更新与回滚 | 保留设置，完整替换 bundle；失败可恢复上一版 |
-| T25 | 更新安全 | 不接受错误校验值、架构、Bundle ID 或预发布版本；不自动绕过 Gatekeeper |
+| T25 | 更新安全 | 通过 SHA-256、映像、架构、Bundle ID 和正式版本检查，安装遵循 Gatekeeper 授权流程 |
 
 OCR 样本含网页、PDF、代码、终端、深浅背景、小字号和中英混排；复杂表格仅尽力识别。单元测试覆盖坐标舍入、裁剪、箭头几何、撤销栈、会话失效、设置回退；系统授权与真实 Live Text 交互需人工或 UI 测试。
 
@@ -329,105 +329,46 @@ OCR 样本含网页、PDF、代码、终端、深浅背景、小字号和中英�
 
 ### 16.1 方案决策
 
-个人使用，建议 GitHub 私有仓库；不默认开放源码。GitHub Actions 在云端编译，GitHub Releases 持久保存安装包，用户在 Mac 上主动下载和更新。Actions artifact 只用于临时诊断或测试，不充当正式下载地址。首版不集成 Sparkle、不运行后台检查、不做静默安装或自动重启。关于页提供「检查更新…」按钮，调用 NSWorkspace 打开仓库 Releases 页面，应用自身不访问网络。CLI 更新作为可选辅助脚本，不要求安装 Homebrew 或 gh 才能运行 App。
+个人使用，建议 GitHub 私有仓库；不默认开放源码。GitHub Actions 在云端编译，GitHub Releases 持久保存压缩只读 DMG 安装包和 SHA-256 校验文件，用户在 Mac 上主动下载和更新。Actions artifact 只用于临时诊断或测试，不充当正式下载地址。首版不集成 Sparkle、不运行后台检查、不做静默安装或自动重启。关于页提供「检查更新…」按钮，调用 NSWorkspace 打开仓库 Releases 页面，应用自身不访问网络。CLI 更新作为可选辅助脚本，不要求安装 Homebrew 或 gh 才能运行 App。
 
 不需要 Apple Developer Program 会员、Apple ID 密钥、Developer ID 证书或公证凭据才能在 Actions 上编译并进行 Ad Hoc 签名。但云端下载的 Ad Hoc 应用并不等同于本机 Xcode 运行：Gatekeeper 可能拦截，必须在目标 Mac 验证安装。不能承诺无提示安装、跨版本 TCC 授权连续性或面向公众的可信分发。若系统允许，在核验来源后使用系统设置「隐私与安全性」中的单应用打开许可；若仍无法启动，回退至本机源码构建。禁止关闭 Gatekeeper/SIP，禁止将移除隔离属性作为默认安装步骤。
 
 ### 16.2 工作流及版本控制
 
 - ci.yml：push、pull_request、workflow_dispatch；contents: read；构建 Debug/Release、执行无需屏幕权限的 Swift Testing 单元测试；取消同分支过时运行。UI、TCC、真实 OCR 选字及流畅度测试在本机进行。
-- release.yml：正式版本 tag（vMAJOR.MINOR.PATCH）触发，或手动分发已存在 tag；只构建指定 tag 的 commit。发布前必须重新运行同等测试并验证版本、架构、签名、资源和归档；失败不创建正式 Release。
+- release.yml：正式版本 tag（vMAJOR.MINOR.PATCH）触发，或手动分发已存在 tag；只构建指定 tag 的 commit。发布前重新运行同等测试，并验证 DMG 完整性、挂载后的 App 版本、架构、签名和资源。以上步骤通过后创建正式 Release。
 - 使用官方稳定 macOS ARM64 runner。GitHub 已公布 xcode-27 runner 正式可用，runner 清单中包含 Xcode 27.2；初始 CI 基线选 xcode-27，明确 DEVELOPER_DIR，不用 macos-latest 隐式漂移。工具链升级单独 PR 验证，记录 xcodebuild -version、swift --version、sw_vers 与 git SHA。runner 镜像会变化，不保证永久保留特定补丁版本；缺少指定 Xcode 时明确失败，不回退 Beta。ARM64 是暂定目标，Intel 不自动兼容。
 - MARKETING_VERSION 与 tag 去掉 v 后一致；CURRENT_PROJECT_VERSION 使用唯一递增构建号（如专用发布 workflow 的 github.run_number，迁移工作流时保持递增）。保持 Bundle ID 与安装路径不变。Release 采用 SemVer，预发布不标为 latest。
 - GitHub Actions 仅 release job 按需使用 contents: write，其他 job 默认 read；使用内置 GITHUB_TOKEN，不存放个人 PAT、Apple 密钥。固定第三方 Actions 到审查过的完整 commit SHA，并通过 Dependabot 或人工审查升级。禁止 pull_request_target 执行不可信 PR 代码；保护 main 和发布 tag，限制可触发发布的维护者。私有仓库 macOS runner 计费及额度按账户计划核查，避免每个小提交都执行昂贵的完整 Release。
 
-### 16.3 构建和发布参考实现
+### 16.3 构建和发布实现
 
-下例为待落地的 workflow 模板，不是已运行的工程。checkout 的占位 SHA 必须替换为当前稳定版经过审查的真实完整 SHA；共享 scheme、测试 target 和项目路径须先提交。CI 可重用相同的 build/test 步骤。不要把占位符提交为可运行配置。
+[CI 工作流](.github/workflows/ci.yml)负责构建和测试。[Release 工作流](.github/workflows/release.yml)从指定标签检出源码，在 macOS ARM64 runner 上构建 Ad Hoc 签名的 App，再将 DMG 与校验文件交给独立发布任务。发布任务重新计算校验值，核对远端标签仍指向构建时的提交，并在 GitHub CLI 命令中显式指定目标仓库。
 
-```yaml
-name: Release
-on:
-  push:
-    tags: ['v*']
-permissions:
-  contents: read
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-jobs:
-  build-release:
-    runs-on: xcode-27
-    permissions:
-      contents: write
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@REPLACE_WITH_REVIEWED_FULL_COMMIT_SHA
-      - name: Validate toolchain and tag
-        shell: bash
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          xcrun swift --version
-          sw_vers
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-      - name: Test
-        run: |
-          xcodebuild -project SimpleShot.xcodeproj -scheme SimpleShot \
-            -destination 'platform=macOS,arch=arm64' \
-            -configuration Debug -derivedDataPath build/test \
-            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= test
-      - name: Build and package
-        run: bash scripts/package.sh
-      - name: Publish release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/SimpleShot-macos-arm64.zip dist/SHA256SUMS \
-            --verify-tag --generate-notes --title "SimpleShot $GITHUB_REF_NAME"
-```
+[打包脚本](scripts/package.sh)使用 `ditto` 将签名后的 App 复制到临时目录，由 `hdiutil` 生成压缩只读 DMG。脚本验证映像后以只读方式挂载，检查其中的 App 签名、架构、Bundle ID、版本、最低系统要求与资源。推出映像后写入 `SimpleShot-macos-arm64.dmg` 和 `SHA256SUMS`。
 
-建议后续将 build job 与 publish job 分开，以进一步限制写权限；个人项目可先用上面的单 job 最小实现。重复 tag 发布失败应显式处理，不自动覆盖既有产物。手动触发的实现如增加 workflow_dispatch，应校验所选 tag 已存在且 checkout 该 tag，而不是随意发布 main。
-
-`scripts/package.sh` 参考：
+本地构建及校验：
 
 ```bash
-#!/bin/bash
-set -euo pipefail
-version="${GITHUB_REF_NAME#v}"
-[[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
-xcodebuild -project SimpleShot.xcodeproj -scheme SimpleShot \
-  -configuration Release -destination 'platform=macOS,arch=arm64' \
-  -derivedDataPath build/release \
-  ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
-  MARKETING_VERSION="$version" \
-  CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" build
-app=build/release/Build/Products/Release/SimpleShot.app
-codesign --verify --strict --verbose=2 "$app"
-[[ "$(lipo -archs "$app/Contents/MacOS/SimpleShot")" == arm64 ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" == local.personal.simpleshot ]]
-[[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" == "$version" ]]
-mkdir -p dist
-# ditto 保留 bundle 结构和资源，不使用普通文件拼接
-ditto -c -k --sequesterRsrc --keepParent "$app" dist/SimpleShot-macos-arm64.zip
-(cd dist && shasum -a 256 SimpleShot-macos-arm64.zip > SHA256SUMS)
+scripts/package.sh
+(cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
-以 Xcode 自身构建签名为首选，若工程加入嵌套 helper 或 framework，则按由内到外的正确签名顺序处理，不用 `codesign --deep` 粗暴重签。发布前可在临时目录解压验证签名及资源。ZIP 是首选格式；DMG 仅在确有拖拽安装需求时作为 P1，使用 hdiutil 生成，不引入额外打包依赖。版本号与 commit SHA 写入发布说明或构建元数据，README 说明未公证和安装要求。
+本地构建需要完整 Xcode。已有签名 App 时，可用 `scripts/package.sh --app /path/to/SimpleShot.app --output dist/dmg` 打包到新目录。
+
+标签保留原始提交指向。首个 DMG 使用包含新打包脚本的正式标签，例如 `v0.1.1`。重复发布同一标签时保留已有产物。
 
 ### 16.4 下载、安装与版本更新
 
-正式下载入口：`https://github.com/OWNER/REPO/releases/latest`，OWNER/REPO 待创建仓库后填写。公开仓库可使用 `/releases/latest/download/SimpleShot-macos-arm64.zip`；私有仓库须登录网页或使用已认证的 GitHub CLI。不要将 token 嵌入 App、脚本、URL 或日志。
+正式下载入口为 [GitHub Releases](https://github.com/tfcup/SimpleShot/releases/latest)。公开仓库提供 [DMG 直链](https://github.com/tfcup/SimpleShot/releases/latest/download/SimpleShot-macos-arm64.dmg)。私有仓库须登录网页或使用已认证的 GitHub CLI。不要将 token 嵌入 App、脚本、URL 或日志。
 
 可选命令行下载（先 `gh auth login`，用具备仓库读取权限的账户）：
 
 ```bash
-gh release download --repo OWNER/REPO \
-  --pattern SimpleShot-macos-arm64.zip --pattern SHA256SUMS
+gh release download --repo tfcup/SimpleShot \
+  --pattern SimpleShot-macos-arm64.dmg --pattern SHA256SUMS
 shasum -a 256 -c SHA256SUMS
+hdiutil verify SimpleShot-macos-arm64.dmg
 ```
 
 SHA-256 检查损坏和不一致，不是独立的发布者身份证明；同一仓库若被攻陷，校验文件也可能被篡改。只信任自己的仓库与已审核提交，保护账户和发布权限。
@@ -435,17 +376,17 @@ SHA-256 检查损坏和不一致，不是独立的发布者身份证明；同一
 安装/更新流程：
 
 1. 检查最新正式 Release 版本是否高于当前版本；不默认安装预发布或降级。
-2. 下载 ZIP 和 SHA256SUMS 到独立临时目录，校验 SHA-256；失败立即停止。
-3. 使用 ditto 解包到暂存目录，校验 App Bundle ID、版本、CPU 架构、最低系统要求和 `codesign --verify --strict`。Ad Hoc 校验只说明代码完整性，不代表 Apple 公证。
-4. 若首次安装，将应用移动至固定的 `~/Applications/SimpleShot.app`；更新时先退出旧应用并确认进程结束，将旧 bundle 移到同一文件系统的备份路径，再移动新 bundle 到固定位置，避免覆盖式复制残留旧文件。
+2. 下载 DMG 和 `SHA256SUMS` 到独立临时目录。通过 SHA-256 校验和 `hdiutil verify` 后再打开映像。
+3. 在 Finder 中打开 DMG，或用 `hdiutil attach -readonly` 挂载。校验其中 App 的 Bundle ID、版本、CPU 架构、最低系统要求和 `codesign --verify --strict`。将 App 完整复制到暂存目录后推出映像。Ad Hoc 校验确认代码完整性，Apple 公证另行验证。
+4. 首次安装时，将暂存的 App 移至 `~/Applications/SimpleShot.app`。更新时先退出旧应用并确认进程结束，把旧 bundle 移到同一文件系统的备份路径，再把新 bundle 移至固定位置。
 5. 启动新版本，在目标 Mac 验证截图、OCR、菜单栏和原有设置；如 Gatekeeper 或 TCC 阻止运行，遵循系统授权流程。不能保证重签后保留屏幕录制权限。
 6. 新版验证通过后删除旧 bundle 备份；失败则退出新版、恢复旧 bundle，并保留日志及诊断信息。保留最近至少一个可用 Release，支持显式回滚。不要删除 UserDefaults；若今后需要设置迁移，必须可兼容上一版或单独备份。
 
-`update.sh` 若实现，应作为独立用户主动执行脚本，使用固定仓库和固定安装路径、严格错误处理、临时目录清理及更新锁；校验失败不动旧版，不使用 sudo，不自动移除 quarantine，不从网络下载脚本后直接执行。首版允许手动下载和替换即可，自动化 CLI 更新属于 P1。App 内只展示当前版本和打开 Releases 的入口，保持截图工具纯本地、无后台网络。
+`update.sh` 若实现，应作为独立用户主动执行脚本，使用固定仓库和固定安装路径、严格错误处理、挂载点和临时目录清理及更新锁；校验失败不动旧版，不使用 sudo，不自动移除 quarantine，不从网络下载脚本后直接执行。首版允许手动下载和替换即可，自动化 CLI 更新属于 P1。App 内只展示当前版本和打开 Releases 的入口，保持截图工具纯本地、无后台网络。
 
 ### 16.5 发布验收与运维
 
-首个 Release 使用真实目标 Mac 完成从 GitHub 下载到安装、系统安全提示、授权、截图 OCR 的完整测试；再发布第二个版本验证设置保留、重新授权、失败回滚。GitHub runner 不能替代本机 GUI/权限验收。GitHub Actions 构建通过不意味着应用已经满足全部产品验收。若目标 Mac 无法顺利运行下载的 Ad Hoc 包，可使用同一 tag 的源码在本机编译，必要时考虑个人 Mac 上的 self-hosted runner（仅可信私有仓库，注意本机安全及可用性）。若未来对外发布或要求无提示自动更新，再另行评估 Developer ID、公证及经过签名的更新框架，不纳入当前范围。
+首个 Release 使用真实目标 Mac 完成从 GitHub 下载 DMG、校验、挂载、安装、推出映像、系统授权到截图 OCR 的完整测试；再发布第二个版本验证设置保留、重新授权、失败回滚。GitHub runner 不能替代本机 GUI/权限验收。GitHub Actions 构建通过不意味着应用已经满足全部产品验收。若目标 Mac 无法顺利运行下载的 Ad Hoc 包，可使用同一 tag 的源码在本机编译，必要时考虑个人 Mac 上的 self-hosted runner（仅可信私有仓库，注意本机安全及可用性）。若未来对外发布或要求无提示自动更新，再另行评估 Developer ID、公证及经过签名的更新框架，不纳入当前范围。
 
 ## 17. 官方参考
 
