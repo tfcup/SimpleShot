@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record toolchain
+        shell: bash
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun swift --version
+          git rev-parse HEAD
+
+      - name: Build and test Debug
+        shell: bash
+        run: |
+          xcodebuild test -project SimpleShot.xcodeproj -scheme SimpleShot \
+            -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/SimpleShot"
+
+      - name: Build Release
+        shell: bash
+        run: |
+          xcodebuild build -project SimpleShot.xcodeproj -scheme SimpleShot \
+            -configuration Release -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/SimpleShot" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO

@@ -1,0 +1,112 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - name: Validate release tag
+        id: version
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Expected an existing vMAJOR.MINOR.PATCH tag." >&2
+            exit 1
+          fi
+          printf 'tag=%s\nversion=%s\n' "$RELEASE_TAG" "${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.version.outputs.tag }}
+          persist-credentials: false
+
+      - name: Verify the checked out commit and record toolchain
+        id: source
+        shell: bash
+        run: |
+          head_commit="$(git rev-parse HEAD)"
+          tag_commit="$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")"
+          [[ "$head_commit" == "$tag_commit" ]]
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            pushed_commit="$(git rev-parse --verify "${GITHUB_SHA}^{commit}")"
+            [[ "$head_commit" == "$pushed_commit" ]]
+          fi
+          printf 'commit=%s\n' "$head_commit" >> "$GITHUB_OUTPUT"
+          sw_vers
+          xcodebuild -version
+          xcrun swift --version
+          printf 'Source commit: %s\n' "$head_commit"
+
+      - name: Build and test Debug
+        shell: bash
+        run: |
+          xcodebuild test -project SimpleShot.xcodeproj -scheme SimpleShot \
+            -configuration Debug -destination 'platform=macOS,arch=arm64' \
+            -derivedDataPath "$RUNNER_TEMP/SimpleShot"
+
+      - name: Package signed ARM64 Release
+        shell: bash
+        env:
+          SIMPLESHOT_VERSION: ${{ steps.version.outputs.version }}
+          SIMPLESHOT_BUILD_NUMBER: ${{ github.run_number }}
+        run: bash scripts/package.sh
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SimpleShot-release
+          path: |
+            dist/SimpleShot-macos-arm64.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SimpleShot-release
+          path: dist
+
+      - name: Verify and publish release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+          SOURCE_COMMIT: ${{ needs.build.outputs.commit }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          current_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$RELEASE_TAG" --jq '.sha')"
+          if [[ "$current_commit" != "$SOURCE_COMMIT" ]]; then
+            echo "The release tag changed after the build. Release was not published." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" SimpleShot-macos-arm64.zip SHA256SUMS \
+            --verify-tag --generate-notes --title "SimpleShot $RELEASE_TAG" \
+            --notes "Source commit: $SOURCE_COMMIT"

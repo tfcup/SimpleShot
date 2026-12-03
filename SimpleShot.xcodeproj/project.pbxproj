@@ -1,0 +1,317 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A00100000000000000000001 /* SimpleShotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000001 /* SimpleShotApp.swift */; };
+		A00100000000000000000002 /* CaptureWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000002 /* CaptureWindow.swift */; };
+		A00100000000000000000003 /* HotkeyManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000003 /* HotkeyManager.swift */; };
+		A00100000000000000000004 /* CaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000005 /* CaptureService.swift */; };
+		A00100000000000000000006 /* CaptureSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000006 /* CaptureSelection.swift */; };
+		A00100000000000000000007 /* ImageExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000007 /* ImageExporter.swift */; };
+		A00100000000000000000008 /* OCRService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000008 /* OCRService.swift */; };
+		A00100000000000000000009 /* Annotation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000009 /* Annotation.swift */; };
+		A0010000000000000000000A /* AnnotationRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000A /* AnnotationRenderer.swift */; };
+		A0010000000000000000000B /* AnnotationCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000B /* AnnotationCanvas.swift */; };
+		A0010000000000000000000C /* CaptureToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000C /* CaptureToolbar.swift */; };
+		A0010000000000000000000D /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000D /* AppSettings.swift */; };
+		A0010000000000000000000E /* ShortcutRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000E /* ShortcutRecorder.swift */; };
+		A0010000000000000000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000F /* SettingsView.swift */; };
+		A00100000000000000000010 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000010 /* Localizable.xcstrings */; };
+		A00100000000000000000011 /* CaptureSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000011 /* CaptureSelectionTests.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A00A00000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A00600000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A00500000000000000000001;
+			remoteInfo = SimpleShot;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A00200000000000000000001 /* SimpleShotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SimpleShotApp.swift; sourceTree = "<group>"; };
+		A00200000000000000000002 /* CaptureWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/CaptureWindow.swift; sourceTree = "<group>"; };
+		A00200000000000000000003 /* HotkeyManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = System/HotkeyManager.swift; sourceTree = "<group>"; };
+		A00200000000000000000004 /* SimpleShot.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = SimpleShot.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00200000000000000000005 /* CaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/CaptureService.swift; sourceTree = "<group>"; };
+		A00200000000000000000006 /* CaptureSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/CaptureSelection.swift; sourceTree = "<group>"; };
+		A00200000000000000000007 /* ImageExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = System/ImageExporter.swift; sourceTree = "<group>"; };
+		A00200000000000000000008 /* OCRService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCR/OCRService.swift; sourceTree = "<group>"; };
+		A00200000000000000000009 /* Annotation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Annotation/Annotation.swift; sourceTree = "<group>"; };
+		A0020000000000000000000A /* AnnotationRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Annotation/AnnotationRenderer.swift; sourceTree = "<group>"; };
+		A0020000000000000000000B /* AnnotationCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Annotation/AnnotationCanvas.swift; sourceTree = "<group>"; };
+		A0020000000000000000000C /* CaptureToolbar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/CaptureToolbar.swift; sourceTree = "<group>"; };
+		A0020000000000000000000D /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/AppSettings.swift; sourceTree = "<group>"; };
+		A0020000000000000000000E /* ShortcutRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/ShortcutRecorder.swift; sourceTree = "<group>"; };
+		A0020000000000000000000F /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Settings/SettingsView.swift; sourceTree = "<group>"; };
+		A00200000000000000000010 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Resources/Localizable.xcstrings; sourceTree = "<group>"; };
+		A00200000000000000000011 /* CaptureSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/CaptureSelectionTests.swift; sourceTree = "<group>"; };
+		A00200000000000000000012 /* SimpleShotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SimpleShotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A00300000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00300000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A00400000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A00200000000000000000001 /* SimpleShotApp.swift */,
+				A00200000000000000000005 /* CaptureService.swift */,
+				A00200000000000000000002 /* CaptureWindow.swift */,
+				A00200000000000000000003 /* HotkeyManager.swift */,
+				A00200000000000000000006 /* CaptureSelection.swift */,
+				A00200000000000000000007 /* ImageExporter.swift */,
+				A00200000000000000000008 /* OCRService.swift */,
+				A00200000000000000000009 /* Annotation.swift */,
+				A0020000000000000000000A /* AnnotationRenderer.swift */,
+				A0020000000000000000000B /* AnnotationCanvas.swift */,
+				A0020000000000000000000C /* CaptureToolbar.swift */,
+				A0020000000000000000000D /* AppSettings.swift */,
+				A0020000000000000000000E /* ShortcutRecorder.swift */,
+				A0020000000000000000000F /* SettingsView.swift */,
+				A00200000000000000000010 /* Localizable.xcstrings */,
+				A00200000000000000000011 /* CaptureSelectionTests.swift */,
+				A00400000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A00400000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A00200000000000000000004 /* SimpleShot.app */,
+				A00200000000000000000012 /* SimpleShotTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A00500000000000000000001 /* SimpleShot */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00900000000000000000002 /* Build configurations for SimpleShot target */;
+			buildPhases = (
+				A00700000000000000000001 /* Sources */,
+				A00300000000000000000001 /* Frameworks */,
+				A00300000000000000000002 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = SimpleShot;
+			productName = SimpleShot;
+			productReference = A00200000000000000000004 /* SimpleShot.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A00500000000000000000002 /* SimpleShotTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00900000000000000000003 /* Build configurations for SimpleShotTests target */;
+			buildPhases = (
+				A00700000000000000000002 /* Sources */,
+				A00300000000000000000003 /* Frameworks */,
+			);
+			buildRules = ();
+			dependencies = (A00B00000000000000000001 /* PBXTargetDependency */,);
+			name = SimpleShotTests;
+			productName = SimpleShotTests;
+			productReference = A00200000000000000000012 /* SimpleShotTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A00600000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			buildConfigurationList = A00900000000000000000001 /* Build configurations for SimpleShot project */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = "zh-Hans";
+			hasScannedForEncodings = 0;
+			knownRegions = ("zh-Hans", en, Base);
+			mainGroup = A00400000000000000000001;
+			productRefGroup = A00400000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A00500000000000000000001 /* SimpleShot */,
+				A00500000000000000000002 /* SimpleShotTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A00300000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A00100000000000000000010 /* Localizable.xcstrings in Resources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A00700000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A00100000000000000000001 /* SimpleShotApp.swift in Sources */,
+				A00100000000000000000004 /* CaptureService.swift in Sources */,
+				A00100000000000000000002 /* CaptureWindow.swift in Sources */,
+				A00100000000000000000003 /* HotkeyManager.swift in Sources */,
+				A00100000000000000000007 /* ImageExporter.swift in Sources */,
+				A00100000000000000000006 /* CaptureSelection.swift in Sources */,
+				A00100000000000000000009 /* Annotation.swift in Sources */,
+				A0010000000000000000000A /* AnnotationRenderer.swift in Sources */,
+				A0010000000000000000000B /* AnnotationCanvas.swift in Sources */,
+				A0010000000000000000000C /* CaptureToolbar.swift in Sources */,
+				A00100000000000000000008 /* OCRService.swift in Sources */,
+				A0010000000000000000000F /* SettingsView.swift in Sources */,
+				A0010000000000000000000E /* ShortcutRecorder.swift in Sources */,
+				A0010000000000000000000D /* AppSettings.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A00700000000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (A00100000000000000000011 /* CaptureSelectionTests.swift in Sources */,);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A00B00000000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A00500000000000000000001 /* SimpleShot */;
+			targetProxy = A00A00000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		A00800000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				ENABLE_TESTABILITY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A00800000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		A00800000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.personal.simpleshot;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		A00800000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.personal.simpleshot;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		A00800000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.personal.simpleshot.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SimpleShot.app/Contents/MacOS/SimpleShot";
+			};
+			name = Debug;
+		};
+		A00800000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_TESTING_SEARCH_PATHS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = local.personal.simpleshot.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SimpleShot.app/Contents/MacOS/SimpleShot";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A00900000000000000000001 /* Build configurations for SimpleShot project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00800000000000000000001 /* Debug */,
+				A00800000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00900000000000000000002 /* Build configurations for SimpleShot target */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00800000000000000000003 /* Debug */,
+				A00800000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A00900000000000000000003 /* Build configurations for SimpleShotTests target */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A00800000000000000000005 /* Debug */,
+				A00800000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A00600000000000000000001 /* Project object */;
+}
