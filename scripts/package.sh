@@ -6,8 +6,8 @@ usage() {
 Usage: scripts/package.sh [--app PATH] [--output DIRECTORY]
 
 Build a read-only SimpleShot DMG for macOS ARM64. Without --app, a full Xcode
-installation is required. An existing signed SimpleShot.app can be packaged
-with --app. The default output is dist/ and must not already exist.
+installation is required. Use --app to package a signed SimpleShot.app with
+the compiled AppIcon resource. The default output is dist/ and must not already exist.
 
 SIMPLESHOT_VERSION and SIMPLESHOT_BUILD_NUMBER can set and validate the
 bundle version and build number.
@@ -92,7 +92,7 @@ plist_value() {
 }
 
 validate_app() {
-    local bundle="$1" bundle_version bundle_build
+    local bundle="$1" bundle_version bundle_build icon_file icon_name resources
     [[ -d "$bundle" && "$(basename "$bundle")" == SimpleShot.app ]] || fail "Expected SimpleShot.app: $bundle"
     codesign --verify --strict --verbose=2 "$bundle"
     [[ "$(lipo -archs "$bundle/Contents/MacOS/SimpleShot")" == arm64 ]] || fail "Expected an ARM64-only executable."
@@ -106,7 +106,15 @@ validate_app() {
     [[ "$bundle_build" =~ ^[1-9][0-9]*$ ]] || fail "Invalid bundle build number: $bundle_build."
     [[ -z "$release_version" || "$bundle_version" == "$release_version" ]] || fail "Bundle version does not match $release_version."
     [[ -z "$release_build" || "$bundle_build" == "$release_build" ]] || fail "Bundle build does not match $release_build."
-    plutil -lint "$bundle/Contents/Resources/en.lproj/Localizable.strings"
+    resources="$bundle/Contents/Resources"
+    icon_file="$(plist_value "$bundle" CFBundleIconFile 2>/dev/null || true)"
+    icon_name="$(plist_value "$bundle" CFBundleIconName 2>/dev/null || true)"
+    if [[ "$icon_file" == AppIcon || "$icon_file" == AppIcon.icns ]] && [[ -s "$resources/AppIcon.icns" ]]; then
+        :
+    elif [[ "$icon_name" != AppIcon || ! -s "$resources/Assets.car" ]]; then
+        fail "Expected the compiled macOS AppIcon resource."
+    fi
+    plutil -lint "$resources/en.lproj/Localizable.strings"
 }
 
 validate_app "$app_bundle"
@@ -116,11 +124,14 @@ release_build="$(plist_value "$app_bundle" CFBundleVersion)"
 # Verify the actual app inside the read-only distribution image.
 mkdir "$stage_dir/payload" "$mount_dir"
 ditto "$app_bundle" "$stage_dir/payload/SimpleShot.app"
+ln -s /Applications "$stage_dir/payload/Applications"
 hdiutil create -srcfolder "$stage_dir/payload" -volname SimpleShot -fs HFS+ -format UDZO "$stage_dir/$image_name"
 hdiutil verify "$stage_dir/$image_name"
 hdiutil attach -readonly -nobrowse -mountpoint "$mount_dir" "$stage_dir/$image_name"
 image_mounted=true
 validate_app "$mount_dir/SimpleShot.app"
+[[ -L "$mount_dir/Applications" && "$(readlink "$mount_dir/Applications")" == /Applications ]] ||
+    fail "Expected the Applications install shortcut in the disk image."
 diskutil eject "$mount_dir"
 image_mounted=false
 (

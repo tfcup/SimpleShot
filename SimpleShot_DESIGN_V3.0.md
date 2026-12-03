@@ -132,7 +132,7 @@ SimpleShot/
                 ShortcutRecorder.swift
   System/       HotkeyManager.swift, Clipboard.swift,
                 PermissionManager.swift, ImageExporter.swift
-  Resources/    Assets.xcassets, AppIcon.icon（或 AppIcon.appiconset）,
+  Resources/    Assets.xcassets（含 AppIcon.appiconset）,
                 Localizable.xcstrings
   Tests/        CoordinateTests.swift, AnnotationTests.swift,
                 CaptureSessionTests.swift
@@ -222,12 +222,11 @@ xcrun swift --version
 # 以最终工程名为准
 xcodebuild -project SimpleShot.xcodeproj -scheme SimpleShot \
   -configuration Release -derivedDataPath ./build build
-# 退出旧版本后安装到个人 Applications 目录
-mkdir -p "$HOME/Applications"
+# 首次安装到系统 Applications 目录。更新按第 16.4 节操作。
 ditto ./build/Build/Products/Release/SimpleShot.app \
-  "$HOME/Applications/SimpleShot.app"
-codesign --verify --strict --verbose=2 "$HOME/Applications/SimpleShot.app"
-open "$HOME/Applications/SimpleShot.app"
+  /Applications/SimpleShot.app
+codesign --verify --strict --verbose=2 /Applications/SimpleShot.app
+open /Applications/SimpleShot.app
 ```
 
 更新时应先退出旧版本并用完整新 bundle 替换旧 bundle，避免遗留文件。实际签名、安装及屏幕授权须在目标 Mac 验证。
@@ -285,8 +284,8 @@ open "$HOME/Applications/SimpleShot.app"
 | T19 | 性能 | 按第 12 节记录实际指标与偏差 |
 | T20 | App 与菜单栏图标 | Finder、关于页、菜单栏、深浅色及小尺寸正常 |
 | T21 | CI | 推送或 PR 自动构建并执行单元测试；失败阻止发布 |
-| T22 | Release | 正式 tag 生成匹配版本的只读 DMG 和 SHA-256；映像可挂载，内置 App 的签名和架构核验通过 |
-| T23 | 下载安装 | 目标 Mac 校验 DMG、挂载、安装、推出映像、首次启动与截图授权成功 |
+| T22 | Release | 正式 tag 生成匹配版本的只读 DMG 和 SHA-256；挂载后可见 App 和「应用程序」入口，App 的图标、签名和架构核验通过 |
+| T23 | 下载安装 | 目标 Mac 校验并挂载 DMG，将 App 拖入「应用程序」入口，推出映像后首次启动与截图授权成功 |
 | T24 | 更新与回滚 | 保留设置，完整替换 bundle；失败可恢复上一版 |
 | T25 | 更新安全 | 通过 SHA-256、映像、架构、Bundle ID 和正式版本检查，安装遵循 Gatekeeper 授权流程 |
 
@@ -309,13 +308,9 @@ OCR 样本含网页、PDF、代码、终端、深浅背景、小字号和中英�
 
 ### 15.1 App 图标
 
-沿用已生成的蓝色截图/OCR 图标作为视觉方向：蓝青色层次、白色选区四角、文字识别符号与鼠标指针。现有 PNG 是带白色背景与阴影的概念效果图，并非可直接导入 Icon Composer 的分层生产资源。保留原始图作为设计参考；正式资源需要重新分层或制作透明边缘的干净图稿，不直接将白底预览缩放后作为 AppIcon。
+原始蓝色截图与 OCR 图稿保存在 [Design/AppIcon/icon.png](Design/AppIcon/icon.png)。App 图标沿用原图中的蓝青底色、白色选区四角、OCR 符号与鼠标指针，正式资源采用透明边缘。
 
-- 优先使用最新稳定 Xcode 配套的 Icon Composer，采用背景层、选区符号层、OCR 符号层；指针为可选层，小尺寸辨识度不足时去掉。避免将已有高光、外阴影和圆角重复烘焙到系统处理后的图标。
-- 以 1024×1024 设计画布建立源资源；背景覆盖画布，前景独立透明，按 Icon Composer 的 macOS 预览校正安全区域、圆角及系统材质。
-- 检查默认、深色、透明/着色等当前系统支持的外观；不要求用户可切换多套图标。
-- 采用 AppIcon.icon 作为工程中的唯一主图标来源；若分层资源尚未制作完成，可使用 Xcode 支持的 AppIcon.appiconset 作为临时方案，按 SDK 要求提供各尺寸（16、32、128、256、512 pt 及对应 1x/2x），不要同时维护两套生效图标。
-- 在 Finder、应用切换器（如适用）、系统设置、关于页、安装包预览和 16/32 px 小尺寸中验收。App 图标不可替代菜单栏模板图标。
+[AppIcon.appiconset](Resources/Assets.xcassets/AppIcon.appiconset) 提供 macOS 的 16、32、128、256、512 pt 图标及相应 1x/2x 尺寸。Xcode 将该资源集编译为 App 图标。验收覆盖 Finder 中的 App 和 DMG 内预览，以及默认、深色和小尺寸显示。
 
 ### 15.2 菜单栏与工具栏
 
@@ -345,7 +340,7 @@ OCR 样本含网页、PDF、代码、终端、深浅背景、小字号和中英�
 
 [CI 工作流](.github/workflows/ci.yml)负责构建和测试。[Release 工作流](.github/workflows/release.yml)从指定标签检出源码，在 macOS ARM64 runner 上构建 Ad Hoc 签名的 App，再将 DMG 与校验文件交给独立发布任务。发布任务重新计算校验值，核对远端标签仍指向构建时的提交，并在 GitHub CLI 命令中显式指定目标仓库。
 
-[打包脚本](scripts/package.sh)使用 `ditto` 将签名后的 App 复制到临时目录，由 `hdiutil` 生成压缩只读 DMG。脚本验证映像后以只读方式挂载，检查其中的 App 签名、架构、Bundle ID、版本、最低系统要求与资源。推出映像后写入 `SimpleShot-macos-arm64.dmg` 和 `SHA256SUMS`。
+[打包脚本](scripts/package.sh)使用 `ditto` 将签名后的 App 复制到临时目录，同时加入指向 `/Applications` 的「应用程序」入口，由 `hdiutil` 生成压缩只读 DMG。脚本验证映像后以只读方式挂载，检查其中的 App 签名、架构、Bundle ID、版本、最低系统要求、图标与资源，并确认安装入口指向 `/Applications`。推出映像后写入 `SimpleShot-macos-arm64.dmg` 和 `SHA256SUMS`。
 
 本地构建及校验：
 
@@ -354,7 +349,7 @@ scripts/package.sh
 (cd dist && shasum -a 256 -c SHA256SUMS)
 ```
 
-本地构建需要完整 Xcode。已有签名 App 时，可用 `scripts/package.sh --app /path/to/SimpleShot.app --output dist/dmg` 打包到新目录。
+本地构建需要完整 Xcode。已有签名 App 且内含编译后的 AppIcon 时，可用 `scripts/package.sh --app /path/to/SimpleShot.app --output dist/dmg` 打包到新目录。
 
 标签保留原始提交指向。首个 DMG 使用包含新打包脚本的正式标签，例如 `v0.1.1`。重复发布同一标签时保留已有产物。
 
@@ -377,10 +372,10 @@ SHA-256 检查损坏和不一致，不是独立的发布者身份证明；同一
 
 1. 检查最新正式 Release 版本是否高于当前版本；不默认安装预发布或降级。
 2. 下载 DMG 和 `SHA256SUMS` 到独立临时目录。通过 SHA-256 校验和 `hdiutil verify` 后再打开映像。
-3. 在 Finder 中打开 DMG，或用 `hdiutil attach -readonly` 挂载。校验其中 App 的 Bundle ID、版本、CPU 架构、最低系统要求和 `codesign --verify --strict`。将 App 完整复制到暂存目录后推出映像。Ad Hoc 校验确认代码完整性，Apple 公证另行验证。
-4. 首次安装时，将暂存的 App 移至 `~/Applications/SimpleShot.app`。更新时先退出旧应用并确认进程结束，把旧 bundle 移到同一文件系统的备份路径，再把新 bundle 移至固定位置。
-5. 启动新版本，在目标 Mac 验证截图、OCR、菜单栏和原有设置；如 Gatekeeper 或 TCC 阻止运行，遵循系统授权流程。不能保证重签后保留屏幕录制权限。
-6. 新版验证通过后删除旧 bundle 备份；失败则退出新版、恢复旧 bundle，并保留日志及诊断信息。保留最近至少一个可用 Release，支持显式回滚。不要删除 UserDefaults；若今后需要设置迁移，必须可兼容上一版或单独备份。
+3. 在 Finder 中打开 DMG，或用 `hdiutil attach -readonly` 挂载。校验其中 App 的 Bundle ID、版本、CPU 架构、最低系统要求和 `codesign --verify --strict`。Ad Hoc 校验确认代码完整性，Apple 公证另行验证。
+4. 首次安装时，从 DMG 窗口将 SimpleShot 拖至「应用程序」入口。更新时先退出旧应用并确认进程结束，将旧 bundle 移到同一文件系统的备份路径，再从 DMG 复制新 bundle。固定安装路径为 `/Applications/SimpleShot.app`。
+5. 复制完成后推出 DMG，再启动已安装的 App。在目标 Mac 验证截图、OCR、菜单栏和原有设置。若 Gatekeeper 或 TCC 阻止运行，遵循系统授权流程。若之前安装在 `~/Applications`，先确认 `/Applications` 下的新副本可用，再处理旧副本。
+6. 新版验证通过后删除旧 bundle 备份。失败时退出新版并将旧 bundle 恢复到原路径，保留日志及诊断信息。保留最近至少一个可用 Release 和原有 UserDefaults，支持显式回滚。若今后需要设置迁移，须兼容上一版或单独备份。
 
 `update.sh` 若实现，应作为独立用户主动执行脚本，使用固定仓库和固定安装路径、严格错误处理、挂载点和临时目录清理及更新锁；校验失败不动旧版，不使用 sudo，不自动移除 quarantine，不从网络下载脚本后直接执行。首版允许手动下载和替换即可，自动化 CLI 更新属于 P1。App 内只展示当前版本和打开 Releases 的入口，保持截图工具纯本地、无后台网络。
 

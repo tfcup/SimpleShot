@@ -22,6 +22,7 @@
 		A0010000000000000000000F /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0020000000000000000000F /* SettingsView.swift */; };
 		A00100000000000000000010 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000010 /* Localizable.xcstrings */; };
 		A00100000000000000000011 /* CaptureSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000011 /* CaptureSelectionTests.swift */; };
+		A00100000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000013 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -53,6 +54,7 @@
 		A00200000000000000000010 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Resources/Localizable.xcstrings; sourceTree = "<group>"; };
 		A00200000000000000000011 /* CaptureSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/CaptureSelectionTests.swift; sourceTree = "<group>"; };
 		A00200000000000000000012 /* SimpleShotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SimpleShotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A00200000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -88,6 +90,7 @@
 				A0020000000000000000000D /* AppSettings.swift */,
 				A0020000000000000000000E /* ShortcutRecorder.swift */,
 				A0020000000000000000000F /* SettingsView.swift */,
+				A00200000000000000000013 /* Assets.xcassets */,
 				A00200000000000000000010 /* Localizable.xcstrings */,
 				A00200000000000000000011 /* CaptureSelectionTests.swift */,
 				A00400000000000000000003 /* Products */,
@@ -160,7 +163,10 @@
 		A00300000000000000000002 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
-			files = (A00100000000000000000010 /* Localizable.xcstrings in Resources */,);
+			files = (
+				A00100000000000000000012 /* Assets.xcassets in Resources */,
+				A00100000000000000000010 /* Localizable.xcstrings in Resources */,
+			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
@@ -228,6 +234,7 @@
 		A00800000000000000000003 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
@@ -242,6 +249,7 @@
 		A00800000000000000000004 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				CURRENT_PROJECT_VERSION = 1;
