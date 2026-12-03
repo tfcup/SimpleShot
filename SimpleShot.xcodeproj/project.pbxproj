@@ -24,6 +24,8 @@
 		A00100000000000000000011 /* CaptureSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000011 /* CaptureSelectionTests.swift */; };
 		A00100000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000013 /* Assets.xcassets */; };
 		A00100000000000000000013 /* PinnedCapturePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000014 /* PinnedCapturePanel.swift */; };
+		A00100000000000000000014 /* ImageTextSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000015 /* ImageTextSelection.swift */; };
+		A00100000000000000000015 /* InterfaceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000016 /* InterfaceStyle.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -57,6 +59,8 @@
 		A00200000000000000000012 /* SimpleShotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SimpleShotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00200000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
 		A00200000000000000000014 /* PinnedCapturePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/PinnedCapturePanel.swift; sourceTree = "<group>"; };
+		A00200000000000000000015 /* ImageTextSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OCR/ImageTextSelection.swift; sourceTree = "<group>"; };
+		A00200000000000000000016 /* InterfaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/InterfaceStyle.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				A00200000000000000000001 /* SimpleShotApp.swift */,
+				A00200000000000000000016 /* InterfaceStyle.swift */,
 				A00200000000000000000005 /* CaptureService.swift */,
 				A00200000000000000000002 /* CaptureWindow.swift */,
 				A00200000000000000000014 /* PinnedCapturePanel.swift */,
@@ -86,6 +91,7 @@
 				A00200000000000000000006 /* CaptureSelection.swift */,
 				A00200000000000000000007 /* ImageExporter.swift */,
 				A00200000000000000000008 /* OCRService.swift */,
+				A00200000000000000000015 /* ImageTextSelection.swift */,
 				A00200000000000000000009 /* Annotation.swift */,
 				A0020000000000000000000A /* AnnotationRenderer.swift */,
 				A0020000000000000000000B /* AnnotationCanvas.swift */,
@@ -180,6 +186,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				A00100000000000000000001 /* SimpleShotApp.swift in Sources */,
+				A00100000000000000000015 /* InterfaceStyle.swift in Sources */,
 				A00100000000000000000004 /* CaptureService.swift in Sources */,
 				A00100000000000000000002 /* CaptureWindow.swift in Sources */,
 				A00100000000000000000013 /* PinnedCapturePanel.swift in Sources */,
@@ -191,6 +198,7 @@
 				A0010000000000000000000B /* AnnotationCanvas.swift in Sources */,
 				A0010000000000000000000C /* CaptureToolbar.swift in Sources */,
 				A00100000000000000000008 /* OCRService.swift in Sources */,
+				A00100000000000000000014 /* ImageTextSelection.swift in Sources */,
 				A0010000000000000000000F /* SettingsView.swift in Sources */,
 				A0010000000000000000000E /* ShortcutRecorder.swift in Sources */,
 				A0010000000000000000000D /* AppSettings.swift in Sources */,

@@ -34,24 +34,51 @@ struct SettingsView: View {
     var body: some View {
         NavigationSplitView {
             List(Pane.allCases, id: \.self, selection: page.projectedValue) { pane in
-                Label(String(localized: pane.title), systemImage: pane.symbol)
-                    .tag(pane)
-            }
-            .navigationSplitViewColumnWidth(156)
-        } detail: {
-            Form {
-                switch page.wrappedValue ?? .general {
-                case .general: general
-                case .capture: capture
-                case .annotation: annotation
-                case .ocr: ocr
-                case .about: about
+                Label {
+                    Text(String(localized: pane.title))
+                        .foregroundStyle(Color(nsColor: InterfaceStyle.text))
+                } icon: {
+                    Image(systemName: pane.symbol)
+                        .symbolRenderingMode(.monochrome)
+                        .foregroundStyle(Color(nsColor: InterfaceStyle.secondaryText))
                 }
+                .font(.system(size: 14, weight: .medium))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .listRowSeparator(.hidden)
+                .tag(pane)
             }
-            .formStyle(.grouped)
-            .navigationTitle(String(localized: (page.wrappedValue ?? .general).title))
+            .listStyle(.inset)
+            .alternatingRowBackgrounds(.disabled)
+            .scrollContentBackground(.hidden)
+            .background(Color(nsColor: InterfaceStyle.sidebar))
+            .navigationSplitViewColumnWidth(200)
+        } detail: {
+            let pane = page.wrappedValue ?? .general
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(String(localized: pane.title))
+                        .font(.system(size: 20, weight: .semibold))
+                        .accessibilityAddTraits(.isHeader)
+                    Rectangle()
+                        .fill(Color(nsColor: InterfaceStyle.border))
+                        .frame(height: 1)
+                        .accessibilityHidden(true)
+                    switch pane {
+                    case .general: general
+                    case .capture: capture
+                    case .annotation: annotation
+                    case .ocr: ocr
+                    case .about: about
+                    }
+                }
+                .padding(24)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .background(Color(nsColor: InterfaceStyle.surface))
         }
-        .frame(minWidth: 620, idealWidth: 680, minHeight: 420, idealHeight: 460)
+        .tint(Color(nsColor: InterfaceStyle.primary))
+        .frame(minWidth: 660, idealWidth: 768, minHeight: 420, idealHeight: 520)
         .onAppear(perform: refreshPermission)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshPermission()
@@ -60,7 +87,7 @@ struct SettingsView: View {
 
     private var general: some View {
         Group {
-            Section("快捷键") {
+            settingsCard("快捷键") {
                 LabeledContent("截图快捷键") {
                     ShortcutRecorder(shortcut: settings.shortcut, onRecord: onShortcut, onInvalid: {
                         settings.shortcutMessage = String(localized: "请使用功能键，或带 Control、Option、Shift+Command 的组合。")
@@ -68,6 +95,7 @@ struct SettingsView: View {
                         if isRecording { settings.shortcutMessage = nil }
                         onRecordingChange(isRecording)
                     })
+                    .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 135)
                 }
                 if let message = settings.shortcutMessage {
@@ -77,7 +105,7 @@ struct SettingsView: View {
                 Button("恢复默认快捷键") { _ = onShortcut(.defaultShortcut) }
                     .disabled(settings.shortcut == .defaultShortcut && settings.shortcutMessage == nil)
             }
-            Section("权限") {
+            settingsCard("权限") {
                 LabeledContent("屏幕录制") {
                     Text(screenRecordingAllowed.wrappedValue ? String(localized: "已授权") : String(localized: "未授权"))
                 }
@@ -87,7 +115,7 @@ struct SettingsView: View {
     }
 
     private var capture: some View {
-        Section("选区") {
+        settingsCard("选区") {
             LabeledContent("遮罩透明度") {
                 HStack {
                     Slider(value: $settings.capture.shadeOpacity, in: CapturePreferences.opacityRange, step: 0.05) {
@@ -104,7 +132,7 @@ struct SettingsView: View {
     }
 
     private var annotation: some View {
-        Section("默认样式") {
+        settingsCard("默认样式") {
             Picker("颜色", selection: $settings.capture.annotationStyle.color) {
                 ForEach(Annotation.Color.allCases, id: \.self) { color in
                     Text(String(localized: color.title)).tag(color)
@@ -124,7 +152,7 @@ struct SettingsView: View {
     }
 
     private var ocr: some View {
-        Section("文字识别") {
+        settingsCard("文字识别") {
             Picker("识别语言", selection: $settings.capture.ocrLanguage) {
                 ForEach(OCRLanguagePreference.allCases, id: \.self) { language in
                     Text(String(localized: language.title)).tag(language)
@@ -136,7 +164,7 @@ struct SettingsView: View {
     }
 
     private var about: some View {
-        Section("SimpleShot") {
+        settingsCard("SimpleShot") {
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
                 LabeledContent("版本", value: version)
             }
@@ -149,7 +177,34 @@ struct SettingsView: View {
         }
     }
 
+    private func settingsCard<Content: View>(_ title: LocalizedStringResource,
+                                             @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(localized: title))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color(nsColor: InterfaceStyle.text))
+                .accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(nsColor: InterfaceStyle.sidebar),
+                    in: RoundedRectangle(cornerRadius: InterfaceStyle.panelRadius))
+        .labeledContentStyle(SettingsRowStyle())
+        .toggleStyle(.switch)
+    }
+
     private func refreshPermission() {
         screenRecordingAllowed.wrappedValue = CGPreflightScreenCaptureAccess()
+    }
+}
+
+private struct SettingsRowStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 12) {
+            configuration.label
+            Spacer(minLength: 8)
+            configuration.content
+        }
     }
 }

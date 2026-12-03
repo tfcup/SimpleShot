@@ -158,20 +158,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func pinCapture(_ image: CGImage, in frame: CGRect) {
-        finishCapture()
-        let panel = PinnedCapturePanel(image: image, frame: frame, annotationStyle: settings.capture.annotationStyle)
+        finishCapture(restoreFocus: false)
+        let panel = PinnedCapturePanel(image: image, frame: frame, preferences: settings.capture)
         panel.delegate = self
         pinnedPanels.append(panel)
-        panel.orderFrontRegardless()
+        panel.makeKeyAndOrderFront(nil)
     }
 
-    private func finishCapture() {
+    private func finishCapture(restoreFocus: Bool = true) {
         guard !windows.isEmpty else { return }
         let dismissed = windows
         windows = []
         sessionScreens = []
         dismissed.forEach { $0.dismissCapture() }
-        if let previousApp, previousApp.processIdentifier != NSRunningApplication.current.processIdentifier {
+        if restoreFocus, let previousApp, previousApp.processIdentifier != NSRunningApplication.current.processIdentifier {
             NSApp.yieldActivation(to: previousApp)
             _ = previousApp.activate()
         }

@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class CaptureToolbar: NSVisualEffectView {
+final class CaptureToolbar: InterfaceSurface {
     enum Action: Int {
         case selection, rectangle, arrow, text, undo, redo, ocr, fullText, pin, save, cancel, finish, commitText
     }
@@ -13,44 +13,55 @@ final class CaptureToolbar: NSVisualEffectView {
     private let color = NSPopUpButton()
     private let lineWidth = NSPopUpButton()
     private let fontSize = NSPopUpButton()
-    private var buttons: [Action: NSButton] = [:]
+    private let status = NSTextField(labelWithString: "")
+    private var buttons: [Action: CaptureToolButton] = [:]
     private let widths = Annotation.Style.lineWidths
     private let sizes = Annotation.Style.fontSizes
 
     init(editsPinnedImage: Bool = false) {
-        super.init(frame: .zero)
-        material = .hudWindow
-        blendingMode = .withinWindow
-        state = .active
-        wantsLayer = true
-        layer?.cornerRadius = 8
-        layer?.masksToBounds = true
+        super.init(cornerRadius: InterfaceStyle.panelRadius, castsShadow: true)
 
         let actions = NSStackView()
-        actions.spacing = 3
+        actions.spacing = 4
         actions.detachesHiddenViews = true
-        var items: [(Action, String, LocalizedStringResource, String?)] = [
+        var items: [(Action, String?, LocalizedStringResource, String?)] = [
             (.rectangle, "rectangle", "矩形", "R"),
             (.arrow, "arrow.up.right", "箭头", "A"),
-            (.text, "textformat", "文字", "T"),
+            (.text, nil, "添加文字", "T"),
             (.undo, "arrow.uturn.backward", "撤销", "⌘Z"),
-            (.redo, "arrow.uturn.forward", "重做", "⇧⌘Z")
+            (.redo, "arrow.uturn.forward", "重做", "⇧⌘Z"),
+            (.ocr, "text.viewfinder", "文字识别", "O")
         ]
+        if !editsPinnedImage {
+            items.insert((.selection, "cursorarrow", "选区", "V"), at: 0)
+            items.append((.pin, "pin", "钉在桌面", nil))
+        }
+        items.append((.save, "square.and.arrow.down", "保存 PNG", "⌘S"))
         if editsPinnedImage {
             items += [(.cancel, "xmark", "取消编辑", "Esc"), (.finish, "checkmark", "应用修改", "Enter")]
         } else {
-            items.insert((.selection, "cursorarrow", "选区", "V"), at: 0)
-            items += [
-                (.ocr, "text.viewfinder", "文字识别", "O"),
-                (.pin, "pin", "钉在桌面", nil),
-                (.save, "square.and.arrow.down", "保存 PNG", "⌘S"),
-                (.cancel, "xmark", "取消截图", "Esc"),
-                (.finish, "checkmark", "复制截图", "Enter")
-            ]
+            items += [(.cancel, "xmark", "取消截图", "Esc"), (.finish, "checkmark", "复制截图", "Enter")]
         }
+        let primaryAction: Action = editsPinnedImage ? .finish : .save
         for (action, symbol, title, hint) in items {
-            let button = makeButton(action, symbol: symbol, title: title, hint: hint)
-            button.widthAnchor.constraint(equalToConstant: 28).isActive = true
+            if action == .ocr || action == .save {
+                let divider = NSBox()
+                divider.boxType = .custom
+                divider.borderWidth = 0
+                divider.titlePosition = .noTitle
+                divider.contentViewMargins = .zero
+                divider.fillColor = InterfaceStyle.border
+                divider.widthAnchor.constraint(equalToConstant: 1).isActive = true
+                divider.heightAnchor.constraint(equalToConstant: 20).isActive = true
+                actions.addArrangedSubview(divider)
+            }
+            let button = makeButton(action, symbol: symbol, title: title, hint: hint, prominent: action == primaryAction)
+            if button.image != nil {
+                button.widthAnchor.constraint(equalToConstant: 36).isActive = true
+            } else {
+                button.widthAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+            }
+            button.heightAnchor.constraint(equalToConstant: 36).isActive = true
             actions.addArrangedSubview(button)
         }
 
@@ -67,23 +78,31 @@ final class CaptureToolbar: NSVisualEffectView {
         configure(fontSize, name: "字号")
 
         [color, lineWidth, fontSize].forEach { options.addArrangedSubview($0) }
-        if !editsPinnedImage {
-            options.addArrangedSubview(makeButton(.fullText, symbol: nil, title: "复制全文", hint: "⇧C"))
-        }
+        options.addArrangedSubview(makeButton(.fullText, symbol: nil, title: "复制全文", hint: "⇧C"))
         let commitText = makeButton(.commitText, symbol: nil, title: "完成文字", hint: "⌘Enter")
         options.addArrangedSubview(commitText)
 
         stack.orientation = .vertical
         stack.alignment = .trailing
         stack.spacing = 4
-        stack.edgeInsets = NSEdgeInsets(top: 5, left: 6, bottom: 5, right: 6)
         stack.detachesHiddenViews = true
+        if editsPinnedImage {
+            status.font = .systemFont(ofSize: 12)
+            status.textColor = InterfaceStyle.secondaryText
+            status.isHidden = true
+            stack.addArrangedSubview(status)
+        }
         stack.addArrangedSubview(actions)
         stack.addArrangedSubview(options)
         addSubview(stack)
     }
 
     required init?(coder: NSCoder) { nil }
+
+    func setStatus(_ message: String?) {
+        status.stringValue = message ?? ""
+        status.isHidden = message == nil
+    }
 
     func applyInitialStyle(_ style: Annotation.Style) {
         color.selectItem(at: Annotation.Color.allCases.firstIndex(of: style.color) ?? 0)
@@ -115,20 +134,31 @@ final class CaptureToolbar: NSVisualEffectView {
             options.isHidden = color.isHidden && !isOCR && !editing
         }
         let size = stack.fittingSize
-        setFrameSize(size)
-        stack.frame = CGRect(origin: .zero, size: size)
+        let inset: CGFloat = 4
+        setFrameSize(CGSize(width: size.width + inset * 2, height: size.height + inset * 2))
+        stack.frame = CGRect(x: inset, y: inset, width: size.width, height: size.height)
     }
 
-    private func makeButton(_ action: Action, symbol: String?, title resource: LocalizedStringResource, hint: String?) -> NSButton {
+    private func makeButton(_ action: Action, symbol: String?, title resource: LocalizedStringResource,
+                            hint: String?, prominent: Bool = false) -> CaptureToolButton {
         let title = String(localized: resource)
-        let button: NSButton
-        if let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
-            button = NSButton(image: image, target: self, action: #selector(performAction(_:)))
+        let button = CaptureToolButton()
+        if action == .text {
+            button.image = addTextIcon()
+            button.imagePosition = .imageOnly
+        } else if let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
+            button.image = image.withSymbolConfiguration(.init(pointSize: 17, weight: .medium))
+            button.imagePosition = .imageOnly
         } else {
-            button = NSButton(title: title, target: self, action: #selector(performAction(_:)))
+            button.title = title
+            button.font = .systemFont(ofSize: 12, weight: .medium)
         }
+        button.target = self
+        button.action = #selector(performAction(_:))
         button.tag = action.rawValue
-        button.bezelStyle = .texturedRounded
+        button.isBordered = false
+        button.isProminent = prominent
+        button.contentTintColor = prominent ? InterfaceStyle.onPrimary : InterfaceStyle.secondaryText
         button.refusesFirstResponder = true
         button.toolTip = hint.map { "\(title) (\($0))" } ?? title
         button.setAccessibilityLabel(title)
@@ -139,6 +169,20 @@ final class CaptureToolbar: NSVisualEffectView {
         return button
     }
 
+    private func addTextIcon() -> NSImage {
+        // Draw the design's two T shapes directly so the glyph is identical in every language.
+        let icon = NSImage(size: CGSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.setFill()
+            CGRect(x: 1, y: 3, width: 11, height: 2).fill()
+            CGRect(x: 5.5, y: 5, width: 2, height: 10).fill()
+            CGRect(x: 10, y: 7, width: 7, height: 2).fill()
+            CGRect(x: 12.5, y: 9, width: 2, height: 6).fill()
+            return true
+        }
+        icon.isTemplate = true
+        return icon
+    }
+
     private func configure(_ popup: NSPopUpButton, name resource: LocalizedStringResource) {
         let name = String(localized: resource)
         popup.target = self
@@ -146,7 +190,7 @@ final class CaptureToolbar: NSVisualEffectView {
         popup.refusesFirstResponder = true
         popup.toolTip = name
         popup.setAccessibilityLabel(name)
-        popup.bezelStyle = .texturedRounded
+        popup.bezelStyle = .rounded
     }
 
     @objc private func performAction(_ sender: NSButton) {
@@ -159,5 +203,52 @@ final class CaptureToolbar: NSVisualEffectView {
                                      lineWidth: widths[lineWidth.indexOfSelectedItem],
                                      fontSize: sizes[fontSize.indexOfSelectedItem])
         onStyleChange?(style)
+    }
+}
+
+@MainActor
+private final class CaptureToolButton: NSButton {
+    var isProminent = false
+    private var isHovered = false
+    private var hoverArea: NSTrackingArea?
+
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0) }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let hoverArea { removeTrackingArea(hoverArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        hoverArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        if isEnabled {
+            let fill: NSColor?
+            if isProminent {
+                fill = isHovered || isHighlighted ? InterfaceStyle.primaryHover : InterfaceStyle.primary
+            } else if isHovered || isHighlighted {
+                fill = InterfaceStyle.hovered
+            } else {
+                fill = state == .on ? InterfaceStyle.selected : nil
+            }
+            if let fill {
+                fill.setFill()
+                NSBezierPath(roundedRect: bounds, xRadius: InterfaceStyle.controlRadius,
+                             yRadius: InterfaceStyle.controlRadius).fill()
+            }
+        }
+        super.draw(dirtyRect)
     }
 }

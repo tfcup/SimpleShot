@@ -1,6 +1,4 @@
 import AppKit
-import UniformTypeIdentifiers
-import VisionKit
 
 @MainActor
 final class CaptureWindow: NSWindow {
@@ -110,12 +108,7 @@ final class CaptureWindow: NSWindow {
 
     private func beginSaving() {
         guard let image = surface.imageForOutput() else { return }
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [.png]
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "'Screenshot_'yyyy-MM-dd_HH-mm-ss'.png'"
-        panel.nameFieldStringValue = formatter.string(from: .now)
+        let panel = ImageExporter.makeSavePanel()
 
         let restoreOCR = surface.isSelectingText
         if restoreOCR { surface.stopTextSelection() } else { surface.cancelOCR() }
@@ -144,16 +137,9 @@ final class CaptureWindow: NSWindow {
 
 @MainActor
 private final class CaptureSurface: NSView {
-    private struct OCRCrop {
-        let pixels: CGRect
-        let image: CGImage
-        var liveText: ImageAnalysis?
-        var fullText: OCRService.RecognizedText?
-    }
-
     private let snapshot: CGImage
-    private let selectedImage = NSImageView()
-    private let liveText = ImageAnalysisOverlayView()
+    private let textSelection: ImageTextSelection
+    private let statusSurface = InterfaceSurface(cornerRadius: InterfaceStyle.controlRadius, castsShadow: true)
     private let status = NSTextField(labelWithString: "")
     private let canvas = AnnotationCanvas()
     private let toolbar = CaptureToolbar()
@@ -164,14 +150,10 @@ private final class CaptureSurface: NSView {
     var onAction: ((CaptureToolbar.Action) -> Void)?
     var onSelectionStarted: (() -> Void)?
     var onTextCopied: (() -> Void)?
-    private var ocrCrop: OCRCrop?
-    private var ocrRevision = 0
-    private var liveTextTask: Task<Void, Never>?
-    private var fullTextTask: Task<Void, Never>?
-    private var hasFullTextFeedback = false
+    private var ocrCrop: (pixels: CGRect, image: CGImage)?
     private var cursorTracking: NSTrackingArea?
 
-    private(set) var isSelectingText = false
+    var isSelectingText: Bool { !textSelection.isHidden }
     var isEditingText: Bool { canvas.isEditing }
     var selectionRectInWindow: CGRect { convert(selection.rect, to: nil) }
     private var canAdjustSelection: Bool { !isSelectingText && canvas.tool == nil && !canvas.canUndo }
@@ -181,6 +163,7 @@ private final class CaptureSurface: NSView {
         self.snapshot = snapshot
         self.toolbarBounds = toolbarBounds
         self.preferences = preferences
+        textSelection = ImageTextSelection(preferences: preferences)
         selection = CaptureSelection(bounds: CGRect(origin: .zero, size: frame.size))
         super.init(frame: frame)
         wantsLayer = true
@@ -194,22 +177,22 @@ private final class CaptureSurface: NSView {
         }
         addSubview(canvas)
 
-        selectedImage.imageScaling = .scaleAxesIndependently
-        selectedImage.isHidden = true
-        addSubview(selectedImage)
+        textSelection.onStatus = { [weak self] in self?.showStatus($0) }
+        textSelection.onCopy = { [weak self] message in
+            guard let self else { return }
+            if preferences.keepsSelectionAfterOCR {
+                showStatus(message)
+            } else {
+                onTextCopied?()
+            }
+        }
+        addSubview(textSelection)
 
-        // Let VisionKit track the image view's exact content rect and handle mouse selection.
-        liveText.trackingImageView = selectedImage
-        liveText.preferredInteractionTypes = .textSelection
-        liveText.isHidden = true
-        selectedImage.addSubview(liveText)
-
-        status.font = .systemFont(ofSize: 14, weight: .medium)
-        status.textColor = .white
-        status.backgroundColor = .black.withAlphaComponent(0.8)
-        status.drawsBackground = true
+        status.font = .systemFont(ofSize: 12, weight: .medium)
+        status.textColor = InterfaceStyle.secondaryText
         status.alignment = .center
-        addSubview(status)
+        statusSurface.addSubview(status)
+        addSubview(statusSurface)
 
         toolbar.onAction = { [weak self] action in self?.onAction?(action) }
         toolbar.onStyleChange = { [weak self] style in self?.canvas.style = style }
@@ -224,7 +207,7 @@ private final class CaptureSurface: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         dirtyRect.fill(using: .clear)
-        let rect = isSelectingText ? selectedImage.frame : selection.rect
+        let rect = isSelectingText ? textSelection.frame : selection.rect
         let shade = NSBezierPath(rect: bounds)
         if !rect.isEmpty { shade.appendRect(rect) }
         shade.windingRule = .evenOdd
@@ -232,15 +215,19 @@ private final class CaptureSurface: NSView {
         shade.fill()
 
         guard !isSelectingText, let pixels = selection.pixelRect(in: snapshot) else { return }
-        NSColor.white.setStroke()
-        NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5)).stroke()
+        InterfaceStyle.selectionOutline.setStroke()
+        let outline = NSBezierPath(rect: rect.insetBy(dx: 0.5, dy: 0.5))
+        outline.lineWidth = 1
+        outline.stroke()
         if canAdjustSelection && !selection.isDragging {
+            let radius = min(5, selection.handleRadius)
             for handle in CaptureSelection.Handle.allCases {
                 let center = handle.center(in: rect)
-                let dot = NSBezierPath(ovalIn: CGRect(x: center.x - 3, y: center.y - 3, width: 6, height: 6))
-                NSColor.white.setFill()
+                let dot = NSBezierPath(ovalIn: CGRect(x: center.x - radius, y: center.y - radius,
+                                                     width: radius * 2, height: radius * 2))
+                InterfaceStyle.surface.setFill()
                 dot.fill()
-                NSColor.black.withAlphaComponent(0.75).setStroke()
+                dot.lineWidth = 1
                 dot.stroke()
             }
         }
@@ -286,7 +273,7 @@ private final class CaptureSurface: NSView {
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         let target = super.hitTest(point)
-        return target === status ? self : target
+        return target === status || target === statusSurface ? self : target
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -313,7 +300,10 @@ private final class CaptureSurface: NSView {
         guard selection.isDragging else { return }
         let point = convert(event.locationInWindow, from: nil)
         selection.end(at: point)
-        if ocrCrop?.pixels != selection.pixelRect(in: snapshot) { ocrCrop = nil }
+        if let ocrCrop, ocrCrop.pixels != selection.pixelRect(in: snapshot) {
+            self.ocrCrop = nil
+            textSelection.reset()
+        }
         if selection.rect != selectionBeforeDrag { canvas.discardRedo() }
         showSelectionStatus()
         updateCursor(at: point)
@@ -358,170 +348,59 @@ private final class CaptureSurface: NSView {
     }
 
     func copySelectedText() {
-        let text = liveText.selectedText
-        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            showStatus(String(localized: "请先拖选文字，或点击「复制全文」"))
-            return
-        }
-        cancelFullText()
-        writeText(text, success: String(localized: "已复制所选文字 · 可以继续选字"))
+        textSelection.copySelectedText()
     }
 
     func copyFullText() {
-        guard !canvas.isDrawing, fullTextTask == nil, let crop = currentOCRCrop() else { return }
-        hasFullTextFeedback = true
-        if let result = crop.fullText {
-            copyFullTextResult(result)
-            return
-        }
-
-        let revision = ocrRevision
-        let language = preferences.ocrLanguage
-        let correctsLanguage = preferences.correctsOCRLanguage
-        showStatus(String(localized: "正在识别全文… · Esc 可取消"))
-        fullTextTask = Task { [weak self] in
-            do {
-                let result = try await OCRService.recognizeText(in: crop.image, language: language, usesLanguageCorrection: correctsLanguage)
-                guard !Task.isCancelled, let self, ocrRevision == revision else { return }
-                fullTextTask = nil
-                ocrCrop?.fullText = result
-                copyFullTextResult(result)
-            } catch {
-                guard !Task.isCancelled, let self, ocrRevision == revision else { return }
-                fullTextTask = nil
-                showStatus(String(localized: "全文识别失败 · 可重试"))
-            }
-        }
-        layoutControls()
+        guard !canvas.isDrawing, let crop = currentOCRCrop() else { return }
+        textSelection.copyFullText(in: crop.image)
     }
 
     func startTextSelection() {
         guard !isSelectingText, !canvas.isDrawing, commitAnnotationText(), let crop = currentOCRCrop() else { return }
-        cancelOCR()
         canvas.tool = nil
-        isSelectingText = true
         NSCursor.arrow.set()
-        needsDisplay = true
 
         // Match the displayed overlay to the outward-rounded crop without moving the selection.
         let sx = bounds.width / CGFloat(snapshot.width)
         let sy = bounds.height / CGFloat(snapshot.height)
         let pixels = crop.pixels
-        selectedImage.frame = CGRect(x: pixels.minX * sx, y: pixels.minY * sy,
+        textSelection.frame = CGRect(x: pixels.minX * sx, y: pixels.minY * sy,
                                      width: pixels.width * sx, height: pixels.height * sy)
-        selectedImage.image = NSImage(cgImage: crop.image, size: selectedImage.frame.size)
-        selectedImage.isHidden = false
-        liveText.frame = selectedImage.bounds
-
-        guard ImageAnalyzer.isSupported else {
-            showStatus(String(localized: "此 Mac 不支持原位选字 · 可以复制全文"))
-            return
-        }
-        if let analysis = crop.liveText {
-            presentLiveText(analysis)
-            return
-        }
-
-        let revision = ocrRevision
-        let language = preferences.ocrLanguage
-        showStatus(String(localized: "正在识别文字… · Esc 返回"))
-        liveTextTask = Task { [weak self] in
-            do {
-                let analysis = try await OCRService.analyzeLiveText(in: crop.image, language: language)
-                guard !Task.isCancelled, let self, ocrRevision == revision else { return }
-                liveTextTask = nil
-                ocrCrop?.liveText = analysis
-                presentLiveText(analysis)
-            } catch {
-                guard !Task.isCancelled, let self, ocrRevision == revision else { return }
-                liveTextTask = nil
-                if !hasFullTextFeedback { showStatus(String(localized: "原位选字失败 · 可以复制全文")) }
-            }
-        }
+        textSelection.start(in: crop.image)
+        needsDisplay = true
     }
 
     func stopTextSelection() {
-        cancelOCR()
-        liveText.analysis = nil
-        liveText.isHidden = true
-        selectedImage.isHidden = true
-        selectedImage.image = nil
-        isSelectingText = false
+        textSelection.stop()
         showSelectionStatus()
         if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
         needsDisplay = true
     }
 
-    // Each surface belongs to one screenshot session. Advance its revision on selection or mode changes.
     func cancelOCR() {
-        ocrRevision += 1
-        liveTextTask?.cancel()
-        liveTextTask = nil
-        cancelFullText()
-        hasFullTextFeedback = false
+        textSelection.cancelRequests()
     }
 
-    private func cancelFullText() {
-        fullTextTask?.cancel()
-        fullTextTask = nil
-    }
-
-    private func currentOCRCrop() -> OCRCrop? {
+    private func currentOCRCrop() -> (pixels: CGRect, image: CGImage)? {
         guard !selection.isDragging, let pixels = selection.pixelRect(in: snapshot) else { return nil }
         if let ocrCrop, ocrCrop.pixels == pixels { return ocrCrop }
         guard let image = snapshot.cropping(to: pixels) else {
             showStatus(String(localized: "无法裁剪该选区 · 请重新框选"))
             return nil
         }
-        let crop = OCRCrop(pixels: pixels, image: image)
+        let crop = (pixels, image)
         ocrCrop = crop
         return crop
-    }
-
-    private func presentLiveText(_ analysis: ImageAnalysis) {
-        liveText.analysis = analysis
-        liveText.isHidden = false
-        liveText.setContentsRectNeedsUpdate()
-        guard !hasFullTextFeedback else { return }
-        showStatus(analysis.hasResults(for: .text)
-            ? String(localized: "拖动选字 · ⌘C 复制文字 · Esc 返回")
-            : String(localized: "未识别到可选文字 · 可以复制全文"))
-    }
-
-    private func copyFullTextResult(_ result: OCRService.RecognizedText) {
-        guard !result.text.isEmpty else {
-            showStatus(String(localized: "未识别到文字"))
-            return
-        }
-        writeText(result.text, success: String(localized: "已复制全文"))
-    }
-
-    private func writeText(_ text: String, success: String) {
-        let item = NSPasteboardItem()
-        guard item.setString(text, forType: .string) else {
-            showStatus(String(localized: "无法复制文字 · 请重试"))
-            return
-        }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        guard pasteboard.writeObjects([item]) else {
-            showStatus(String(localized: "无法复制文字 · 请重试"))
-            return
-        }
-        if preferences.keepsSelectionAfterOCR {
-            showStatus(success)
-        } else {
-            onTextCopied?()
-        }
     }
 
     private func drawDimensions(width: Int, height: Int) {
         let label = NSAttributedString(string: "\(width) × \(height) px", attributes: [
             .font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium),
-            .foregroundColor: NSColor.white
+            .foregroundColor: InterfaceStyle.onPrimary
         ])
         let size = label.size()
-        let boxSize = CGSize(width: size.width + 12, height: size.height + 6)
+        let boxSize = CGSize(width: size.width + 16, height: size.height + 8)
         let rect = selection.rect
         let inset: CGFloat = 7
         let above = rect.minY - boxSize.height - inset
@@ -529,7 +408,7 @@ private final class CaptureSurface: NSView {
         let x = min(rect.minX, bounds.maxX - boxSize.width)
         let aboveBox = CGRect(origin: CGPoint(x: x, y: above), size: boxSize)
         let belowBox = CGRect(x: x, y: below, width: boxSize.width, height: boxSize.height)
-        let occupied = [status, toolbar].filter { !$0.isHidden }.map(\.frame)
+        let occupied = [statusSurface, toolbar].filter { !$0.isHidden }.map(\.frame)
         let y: CGFloat
         if bounds.contains(aboveBox) && !occupied.contains(where: { $0.intersects(aboveBox) }) {
             y = above
@@ -539,9 +418,9 @@ private final class CaptureSurface: NSView {
             y = min(rect.minY + inset, bounds.maxY - boxSize.height)
         }
         let box = CGRect(origin: CGPoint(x: x, y: y), size: boxSize)
-        NSColor.black.withAlphaComponent(0.8).setFill()
-        NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4).fill()
-        label.draw(at: CGPoint(x: x + 6, y: y + 3))
+        InterfaceStyle.primaryHover.setFill()
+        NSBezierPath(roundedRect: box, xRadius: 6, yRadius: 6).fill()
+        label.draw(at: CGPoint(x: x + 8, y: y + 4))
     }
 
     private func showSelectionStatus() {
@@ -550,7 +429,7 @@ private final class CaptureSurface: NSView {
 
     func showStatus(_ text: String?) {
         status.stringValue = text ?? ""
-        status.isHidden = text == nil
+        statusSurface.isHidden = text == nil
         layoutControls()
     }
 
@@ -561,16 +440,18 @@ private final class CaptureSurface: NSView {
 
     private func layoutControls() {
         layoutAnnotationCanvas()
-        if !status.isHidden {
+        if !statusSurface.isHidden {
             status.sizeToFit()
             let width = min(status.frame.width + 24, toolbarBounds.width)
-            status.frame = CGRect(x: toolbarBounds.midX - width / 2, y: toolbarBounds.minY + 12,
-                                  width: width, height: 24)
+            let height = status.frame.height
+            statusSurface.frame = CGRect(x: toolbarBounds.midX - width / 2, y: toolbarBounds.minY + 12,
+                                         width: width, height: height + 12)
+            status.frame = CGRect(x: 12, y: 6, width: max(0, width - 24), height: height)
         }
 
         toolbar.isHidden = !selection.isValid || selection.isDragging
         guard !toolbar.isHidden else { return }
-        toolbar.update(canvas: canvas, isOCR: isSelectingText, copyingFullText: fullTextTask != nil)
+        toolbar.update(canvas: canvas, isOCR: isSelectingText, copyingFullText: textSelection.isCopyingFullText)
         let area = toolbarBounds.insetBy(dx: 6, dy: 6)
         let size = toolbar.frame.size
         let rect = selection.rect

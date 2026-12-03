@@ -381,12 +381,12 @@
         }
       }
     },
-    "文字": {
+    "添加文字": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text"
+            "value": "Add Text"
           }
         }
       }
@@ -397,6 +397,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text Recognition"
+          }
+        }
+      }
+    },
+    "无法复制截图 · 请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t copy the screenshot. Try again."
           }
         }
       }
