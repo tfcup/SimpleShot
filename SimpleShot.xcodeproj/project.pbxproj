@@ -23,6 +23,7 @@
 		A00100000000000000000010 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000010 /* Localizable.xcstrings */; };
 		A00100000000000000000011 /* CaptureSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000011 /* CaptureSelectionTests.swift */; };
 		A00100000000000000000012 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000013 /* Assets.xcassets */; };
+		A00100000000000000000013 /* PinnedCapturePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A00200000000000000000014 /* PinnedCapturePanel.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -55,6 +56,7 @@
 		A00200000000000000000011 /* CaptureSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tests/CaptureSelectionTests.swift; sourceTree = "<group>"; };
 		A00200000000000000000012 /* SimpleShotTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SimpleShotTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A00200000000000000000013 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Assets.xcassets; sourceTree = "<group>"; };
+		A00200000000000000000014 /* PinnedCapturePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture/PinnedCapturePanel.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -79,6 +81,7 @@
 				A00200000000000000000001 /* SimpleShotApp.swift */,
 				A00200000000000000000005 /* CaptureService.swift */,
 				A00200000000000000000002 /* CaptureWindow.swift */,
+				A00200000000000000000014 /* PinnedCapturePanel.swift */,
 				A00200000000000000000003 /* HotkeyManager.swift */,
 				A00200000000000000000006 /* CaptureSelection.swift */,
 				A00200000000000000000007 /* ImageExporter.swift */,
@@ -179,6 +182,7 @@
 				A00100000000000000000001 /* SimpleShotApp.swift in Sources */,
 				A00100000000000000000004 /* CaptureService.swift in Sources */,
 				A00100000000000000000002 /* CaptureWindow.swift in Sources */,
+				A00100000000000000000013 /* PinnedCapturePanel.swift in Sources */,
 				A00100000000000000000003 /* HotkeyManager.swift in Sources */,
 				A00100000000000000000007 /* ImageExporter.swift in Sources */,
 				A00100000000000000000006 /* CaptureSelection.swift in Sources */,

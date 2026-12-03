@@ -31,10 +31,12 @@ enum AnnotationRenderer {
     }
 
     /// Preserves the outward-rounded crop and maps annotation points to the same backing pixels.
-    static func composite(_ snapshot: CGImage, selection: CaptureSelection, annotations: [Annotation]) -> CGImage? {
+    static func composite(_ snapshot: CGImage, selection: CaptureSelection, annotations: [Annotation],
+                          detachesFromSnapshot: Bool = false) -> CGImage? {
         guard let pixels = selection.pixelRect(in: snapshot),
               let crop = snapshot.cropping(to: pixels) else { return nil }
-        guard !annotations.isEmpty else { return crop }
+        // A Core Graphics crop retains the source image. Pinned images need their own backing pixels.
+        guard detachesFromSnapshot || !annotations.isEmpty else { return crop }
 
         let colorSpace = crop.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
             ?? CGColorSpace(name: CGColorSpace.sRGB)!

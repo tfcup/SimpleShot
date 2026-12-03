@@ -81,6 +81,16 @@
         }
       }
     },
+    "关闭钉图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Pinned Screenshot"
+          }
+        }
+      }
+    },
     "关于": {
       "localizations": {
         "en": {
@@ -847,6 +857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Redo"
+          }
+        }
+      }
+    },
+    "钉在桌面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pin to Desktop"
           }
         }
       }

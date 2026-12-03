@@ -8,6 +8,7 @@ final class CaptureWindow: NSWindow {
     private var savePanel: NSSavePanel?
     var onFinish: (() -> Void)?
     var onSelectionStarted: (() -> Void)?
+    var onPin: ((CGImage, CGRect) -> Void)?
 
     override var canBecomeKey: Bool { true }
 
@@ -77,6 +78,9 @@ final class CaptureWindow: NSWindow {
         case .redo: surface.redoAnnotation()
         case .ocr: surface.startTextSelection()
         case .fullText: surface.copyFullText()
+        case .pin:
+            guard let image = surface.imageForOutput(detachesFromSnapshot: true) else { return }
+            onPin?(image, convertToScreen(surface.selectionRectInWindow))
         case .save: beginSaving()
         case .cancel: finish()
         case .copy:
@@ -169,6 +173,7 @@ private final class CaptureSurface: NSView {
 
     private(set) var isSelectingText = false
     var isEditingText: Bool { canvas.isEditing }
+    var selectionRectInWindow: CGRect { convert(selection.rect, to: nil) }
     private var canAdjustSelection: Bool { !isSelectingText && canvas.tool == nil && !canvas.canUndo }
     override var isFlipped: Bool { true }
 
@@ -260,6 +265,11 @@ private final class CaptureSurface: NSView {
     }
 
     private func updateCursor(at point: CGPoint) {
+        // The toolbar can sit inside the selection, above the drawing and Live Text views.
+        if !toolbar.isHidden && toolbar.frame.contains(point) {
+            NSCursor.arrow.set()
+            return
+        }
         guard !isSelectingText, !canvas.isEditing else { return }
         if let tool = canvas.tool {
             (selection.rect.contains(point) ? (tool == .text ? NSCursor.iBeam : .crosshair) : .arrow).set()
@@ -305,8 +315,8 @@ private final class CaptureSurface: NSView {
         selection.end(at: point)
         if ocrCrop?.pixels != selection.pixelRect(in: snapshot) { ocrCrop = nil }
         if selection.rect != selectionBeforeDrag { canvas.discardRedo() }
-        updateCursor(at: point)
         showSelectionStatus()
+        updateCursor(at: point)
         needsDisplay = true
     }
 
@@ -314,8 +324,8 @@ private final class CaptureSurface: NSView {
         guard selection.isValid, !selection.isDragging, commitAnnotationText() else { return }
         if isSelectingText { stopTextSelection() } else { cancelOCR() }
         canvas.tool = tool
-        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
         showSelectionStatus()
+        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
         needsDisplay = true
     }
 
@@ -337,9 +347,10 @@ private final class CaptureSurface: NSView {
         return true
     }
 
-    func imageForOutput() -> CGImage? {
+    func imageForOutput(detachesFromSnapshot: Bool = false) -> CGImage? {
         guard selection.isValid, !selection.isDragging, !canvas.isDrawing, commitAnnotationText() else { return nil }
-        guard let image = AnnotationRenderer.composite(snapshot, selection: selection, annotations: canvas.annotations) else {
+        guard let image = AnnotationRenderer.composite(snapshot, selection: selection, annotations: canvas.annotations,
+                                                       detachesFromSnapshot: detachesFromSnapshot) else {
             showStatus(String(localized: "无法生成截图 · 请重试"))
             return nil
         }
@@ -436,8 +447,8 @@ private final class CaptureSurface: NSView {
         selectedImage.isHidden = true
         selectedImage.image = nil
         isSelectingText = false
-        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
         showSelectionStatus()
+        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
         needsDisplay = true
     }
 

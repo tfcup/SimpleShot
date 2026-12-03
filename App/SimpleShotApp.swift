@@ -35,12 +35,13 @@ private struct CaptureMenu: View {
 }
 
 @MainActor
-final class AppController: NSObject, NSApplicationDelegate {
+final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let settings = AppSettings()
     private let hotkey = HotkeyManager()
     private let signposter = OSSignposter(subsystem: "local.personal.simpleshot", category: "Capture")
     private var captureTask: Task<Void, Never>?
     private var windows: [CaptureWindow] = []
+    private var pinnedPanels: [PinnedCapturePanel] = []
     private var sessionScreens: [CaptureScreen] = []
     private var previousApp: NSRunningApplication?
     private var isRecordingShortcut = false
@@ -55,6 +56,12 @@ final class AppController: NSObject, NSApplicationDelegate {
         hotkey.unregister()
         captureTask?.cancel()
         finishCapture()
+        for panel in pinnedPanels { panel.close() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let panel = notification.object as? PinnedCapturePanel else { return }
+        pinnedPanels.removeAll { $0 === panel }
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) {
@@ -128,6 +135,7 @@ final class AppController: NSObject, NSApplicationDelegate {
             overlay.onSelectionStarted = { [weak self, weak overlay] in
                 if let overlay { self?.lockCapture(to: overlay) }
             }
+            overlay.onPin = { [weak self] image, frame in self?.pinCapture(image, in: frame) }
             if snapshot.screen.id == preferredDisplay { preferred = overlay }
             return overlay
         }
@@ -143,6 +151,14 @@ final class AppController: NSObject, NSApplicationDelegate {
         windows = [active]
         others.forEach { $0.dismissCapture() }
         if !active.isKeyWindow { active.makeKey() }
+    }
+
+    private func pinCapture(_ image: CGImage, in frame: CGRect) {
+        finishCapture()
+        let panel = PinnedCapturePanel(image: image, frame: frame)
+        panel.delegate = self
+        pinnedPanels.append(panel)
+        panel.orderFrontRegardless()
     }
 
     private func finishCapture() {

@@ -3,7 +3,7 @@ import AppKit
 @MainActor
 final class CaptureToolbar: NSVisualEffectView {
     enum Action: Int {
-        case selection, rectangle, arrow, text, undo, redo, ocr, fullText, save, cancel, copy, commitText
+        case selection, rectangle, arrow, text, undo, redo, ocr, fullText, pin, save, cancel, copy, commitText
     }
 
     var onAction: ((Action) -> Void)?
@@ -29,7 +29,7 @@ final class CaptureToolbar: NSVisualEffectView {
         let actions = NSStackView()
         actions.spacing = 3
         actions.detachesHiddenViews = true
-        let items: [(Action, String, LocalizedStringResource, String)] = [
+        let items: [(Action, String, LocalizedStringResource, String?)] = [
             (Action.selection, "cursorarrow", "选区", "V"),
             (.rectangle, "rectangle", "矩形", "R"),
             (.arrow, "arrow.up.right", "箭头", "A"),
@@ -37,6 +37,7 @@ final class CaptureToolbar: NSVisualEffectView {
             (.undo, "arrow.uturn.backward", "撤销", "⌘Z"),
             (.redo, "arrow.uturn.forward", "重做", "⇧⌘Z"),
             (.ocr, "text.viewfinder", "文字识别", "O"),
+            (.pin, "pin", "钉在桌面", nil),
             (.save, "square.and.arrow.down", "保存 PNG", "⌘S"),
             (.cancel, "xmark", "取消截图", "Esc"),
             (.copy, "checkmark", "复制截图", "Enter")
@@ -109,7 +110,7 @@ final class CaptureToolbar: NSVisualEffectView {
         stack.frame = CGRect(origin: .zero, size: size)
     }
 
-    private func makeButton(_ action: Action, symbol: String?, title resource: LocalizedStringResource, hint: String) -> NSButton {
+    private func makeButton(_ action: Action, symbol: String?, title resource: LocalizedStringResource, hint: String?) -> NSButton {
         let title = String(localized: resource)
         let button: NSButton
         if let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
@@ -120,7 +121,7 @@ final class CaptureToolbar: NSVisualEffectView {
         button.tag = action.rawValue
         button.bezelStyle = .texturedRounded
         button.refusesFirstResponder = true
-        button.toolTip = "\(title) (\(hint))"
+        button.toolTip = hint.map { "\(title) (\($0))" } ?? title
         button.setAccessibilityLabel(title)
         if [.selection, .rectangle, .arrow, .text, .ocr].contains(action) {
             button.setButtonType(.toggle)
