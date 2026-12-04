@@ -89,6 +89,8 @@ enum CaptureService {
         configuration.width = Int((filter.contentRect.width * scale).rounded())
         configuration.height = Int((filter.contentRect.height * scale).rounded())
         configuration.showsCursor = false
+        // ScreenCaptureKit ignores window framing by default, including popover shadows.
+        configuration.ignoreShadows = false
         configuration.displayIntent = .local
 
         let result = try await SCScreenshotManager.captureScreenshot(contentFilter: filter, configuration: configuration)
