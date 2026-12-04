@@ -218,11 +218,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         }
 
         settingsAwaitingActivation = nil
-        NSApp.activate()
-        for window in windows { window.orderFrontRegardless() }
         let pointer = NSEvent.mouseLocation
-        let preferred = windows.first { $0.frame.contains(pointer) }
-        (preferred ?? windows.first)?.beginInteraction()
+        let preferred = windows.first { $0.frame.contains(pointer) } ?? windows.first
+        for window in windows where window !== preferred { window.orderFrontRegardless() }
+        preferred?.beginInteraction()
     }
 
     private func lockCapture(to active: CaptureWindow) {
@@ -247,7 +246,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         windows = []
         sessionScreens = []
         dismissed.forEach { $0.dismissCapture() }
-        if restoreFocus, let previousApp, previousApp.processIdentifier != NSRunningApplication.current.processIdentifier {
+        if restoreFocus, NSApp.isActive, let previousApp,
+           previousApp.processIdentifier != NSRunningApplication.current.processIdentifier {
             NSApp.yieldActivation(to: previousApp)
             _ = previousApp.activate()
         }

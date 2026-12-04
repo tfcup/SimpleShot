@@ -1,7 +1,7 @@
 import AppKit
 
 @MainActor
-final class CaptureWindow: NSWindow {
+final class CaptureWindow: NSPanel {
     private let surface: CaptureSurface
     private var savePanel: NSSavePanel?
     var onFinish: (() -> Void)?
@@ -17,9 +17,14 @@ final class CaptureWindow: NSWindow {
         let toolbarBounds = CGRect(x: visible.minX - screenFrame.minX, y: screenFrame.maxY - visible.maxY,
                                    width: visible.width, height: visible.height)
         surface = CaptureSurface(frame: frame, snapshot: snapshot, toolbarBounds: toolbarBounds, preferences: preferences)
-        super.init(contentRect: screenFrame, styleMask: [.borderless], backing: .buffered, defer: false)
+        super.init(contentRect: screenFrame, styleMask: [.borderless, .nonactivatingPanel],
+                   backing: .buffered, defer: false)
         isReleasedWhenClosed = false
+        isFloatingPanel = true
         level = .popUpMenu
+        hidesOnDeactivate = false
+        // The panel must accept Esc and selection shortcuts as soon as it opens.
+        becomesKeyOnlyIfNeeded = false
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
 
         // Keep the frozen image in a separate layer so dragging only redraws the overlay.
@@ -43,8 +48,10 @@ final class CaptureWindow: NSWindow {
     }
 
     func beginInteraction() {
+        // A nonactivating panel can be key while the WindowServer still uses the previous app's cursor.
+        if !NSApp.isActive { NSApp.activate(ignoringOtherApps: true) }
         makeKeyAndOrderFront(nil)
-        // The overlay can appear before activation completes, with the pointer still stationary.
+        // Apply the cursor after the panel is ordered in, even if the pointer is stationary.
         surface.refreshCursor()
     }
 
@@ -124,8 +131,9 @@ final class CaptureWindow: NSWindow {
         let restoreOCR = surface.isSelectingText
         if restoreOCR { surface.stopTextSelection() } else { surface.cancelOCR() }
         savePanel = panel
-        // Hide the floating overlay so it cannot cover the system save panel.
+        // Temporarily activate the application to present the regular save dialog.
         orderOut(nil)
+        NSApp.activate()
         panel.begin { [weak self] response in
             guard let self, self.savePanel === panel else { return }
             self.savePanel = nil
@@ -139,7 +147,7 @@ final class CaptureWindow: NSWindow {
                     errorMessage = String(localized: "保存失败 · \(error.localizedDescription)")
                 }
             }
-            self.makeKeyAndOrderFront(nil)
+            self.beginInteraction()
             if restoreOCR { self.surface.startTextSelection() }
             if let errorMessage { self.surface.showStatus(errorMessage) }
         }
