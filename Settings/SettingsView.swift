@@ -63,10 +63,6 @@ struct SettingsView: View {
         sidebarHost.sizingOptions = []
         contentHost.sizingOptions = []
         let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
-        sidebar.minimumThickness = 180
-        sidebar.maximumThickness = 280
-        sidebar.preferredThicknessFraction = 0.28
-        sidebar.holdingPriority = .defaultLow
         sidebar.canCollapse = false
 
         let content = NSSplitViewItem(viewController: contentHost)
@@ -246,23 +242,47 @@ struct SettingsView: View {
 
 @MainActor
 private final class SettingsSplitViewController: NSSplitViewController {
-    private var previousSplitWidth: CGFloat = 0
+    private var previousLayout: (availableWidth: CGFloat, sidebarWidth: CGFloat, preferredFraction: CGFloat)?
+    private var isUpdatingDivider = false
+
+    override func splitViewDidResizeSubviews(_ notification: Notification) {
+        super.splitViewDidResizeSubviews(notification)
+        let available = splitView.bounds.width - splitView.dividerThickness
+        guard !isUpdatingDivider, let previousLayout, available == previousLayout.availableWidth,
+              let sidebar = splitViewItems.first else { return }
+
+        let width = sidebar.viewController.view.frame.width
+        if width != previousLayout.sidebarWidth {
+            self.previousLayout = (available, width, width / available)
+        }
+    }
 
     override func viewDidLayout() {
         super.viewDidLayout()
-        guard splitViewItems.count == 2 else { return }
+        guard !isUpdatingDivider, splitViewItems.count == 2 else { return }
 
-        let width = splitView.bounds.width
-        let available = width - splitView.dividerThickness
+        let available = splitView.bounds.width - splitView.dividerThickness
         let sidebar = splitViewItems[0]
         let detail = splitViewItems[1]
-        guard width != previousSplitWidth, available >= sidebar.minimumThickness + detail.minimumThickness else { return }
-        previousSplitWidth = width
+        let sidebarView = sidebar.viewController.view
+        let contentLimit = available - detail.minimumThickness
+        let maximum = sidebar.maximumThickness == NSSplitViewItem.unspecifiedDimension
+            ? contentLimit : min(sidebar.maximumThickness, contentLimit)
+        guard maximum >= sidebar.minimumThickness else { return }
 
-        // Reposition the divider on window resize so a manual drag can set the width between resizes.
-        let maximum = min(sidebar.maximumThickness, available - detail.minimumThickness)
-        let preferred = width * sidebar.preferredThicknessFraction
+        guard let previousLayout else {
+            let width = sidebarView.frame.width
+            self.previousLayout = (available, width, width / available)
+            return
+        }
+        guard available != previousLayout.availableWidth else { return }
+
+        // Keep the user's fraction even when a narrow window temporarily constrains the divider.
+        let preferred = previousLayout.preferredFraction * available
+        isUpdatingDivider = true
         splitView.setPosition(min(max(preferred, sidebar.minimumThickness), maximum), ofDividerAt: 0)
+        isUpdatingDivider = false
+        self.previousLayout = (available, sidebarView.frame.width, previousLayout.preferredFraction)
     }
 }
 

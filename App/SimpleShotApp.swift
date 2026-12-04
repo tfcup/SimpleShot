@@ -23,9 +23,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             self?.setShortcutRecording(recording)
         })
         let initialSize = NSSize(width: 720, height: 540)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: initialSize),
-                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-                              backing: .buffered, defer: false)
+        let window = SettingsWindow(contentRect: NSRect(origin: .zero, size: initialSize),
+                                    styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                                    backing: .buffered, defer: false)
         window.contentViewController = splitView
         window.title = "SimpleShot"
         window.titleVisibility = .hidden
@@ -162,14 +162,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     private func showSettings() {
         guard let window = settingsWindowController.window else { return }
         if window.isMiniaturized { window.deminiaturize(nil) }
-        if NSApp.isActive {
-            window.makeKeyAndOrderFront(nil)
-        } else {
-            // Showing a window can precede the asynchronous application activation.
+        if !NSApp.isActive {
             settingsAwaitingActivation = window
             window.orderFrontRegardless()
-            NSApp.activate()
+            // Opening Settings from the status menu is an explicit request for keyboard focus.
+            NSApp.activate(ignoringOtherApps: true)
         }
+        window.makeKeyAndOrderFront(nil)
     }
 
     func startCapture() {
@@ -289,5 +288,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         alert.messageText = title
         alert.informativeText = detail
         alert.runModal()
+    }
+}
+
+@MainActor
+private final class SettingsWindow: NSWindow {
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if isKeyWindow, modifiers == .command, event.charactersIgnoringModifiers?.lowercased() == "w" {
+            performClose(nil)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
     }
 }
