@@ -98,29 +98,32 @@ final class AnnotationCanvas: NSView {
 
     private func beginText(at point: CGPoint) {
         guard bounds.width >= 30, bounds.height >= style.fontSize + 4 else { return }
+        let font = style.font
+        let textInset = NSSize(width: 3, height: 2)
+        let lineHeight = ceil(font.ascender - font.descender + font.leading) + textInset.height * 2
         let x = min(point.x, max(0, bounds.width - 110))
-        let y = min(point.y, max(0, bounds.height - (style.fontSize + 4) * 2))
-        textFrame = CGRect(x: x, y: y, width: min(330, bounds.width - x), height: bounds.height - y)
+        let y = min(point.y, max(0, bounds.height - max(lineHeight, (style.fontSize + 4) * 2)))
+        let available = CGRect(x: x, y: y, width: min(330, bounds.width - x), height: bounds.height - y)
+        // Export uses the text container's origin and width, independently of the scroll viewport.
+        textFrame = available.insetBy(dx: textInset.width, dy: textInset.height)
 
-        let scroll = NSScrollView(frame: textFrame)
-        scroll.scrollerStyle = .overlay
-        scroll.hasVerticalScroller = true
-        scroll.drawsBackground = true
-        scroll.backgroundColor = .textBackgroundColor
+        var initialFrame = available
+        initialFrame.size.height = min(lineHeight, available.height)
+        let scroll = AnnotationTextScrollView(frame: initialFrame, maximumHeight: available.height)
 
         let editor = AnnotationTextView(frame: CGRect(origin: .zero, size: scroll.contentSize))
         editor.isRichText = false
         editor.allowsUndo = true
         editor.isVerticallyResizable = true
         editor.autoresizingMask = [.width]
-        editor.font = style.font
+        editor.font = font
         editor.textColor = style.color.displayColor
-        editor.backgroundColor = .textBackgroundColor
-        editor.textContainerInset = .zero
+        editor.drawsBackground = false
+        editor.textContainerInset = textInset
         editor.textContainer?.lineFragmentPadding = 0
         editor.textContainer?.widthTracksTextView = true
         editor.textContainer?.heightTracksTextView = false
-        editor.textContainer?.containerSize = CGSize(width: scroll.contentSize.width, height: .greatestFiniteMagnitude)
+        editor.textContainer?.size = CGSize(width: textFrame.width, height: .greatestFiniteMagnitude)
         editor.setAccessibilityLabel(String(localized: "标注文字"))
         editor.onCommit = { [weak self] in _ = self?.commitText() }
         editor.onCancel = { [weak self] in self?.endTextEditing() }
@@ -173,9 +176,67 @@ final class AnnotationCanvas: NSView {
 }
 
 @MainActor
+private final class AnnotationTextScrollView: NSScrollView {
+    let minimumHeight: CGFloat
+    let maximumHeight: CGFloat
+    private let outline = CAShapeLayer()
+
+    init(frame: CGRect, maximumHeight: CGFloat) {
+        minimumHeight = frame.height
+        self.maximumHeight = maximumHeight
+        super.init(frame: frame)
+        scrollerStyle = .overlay
+        hasVerticalScroller = true
+        autohidesScrollers = true
+        drawsBackground = false
+
+        wantsLayer = true
+        outline.fillColor = nil
+        outline.lineWidth = 1
+        outline.lineDashPattern = [4, 3]
+        outline.zPosition = 1
+        layer?.addSublayer(outline)
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsLayout = true
+    }
+
+    override func layout() {
+        super.layout()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        outline.frame = bounds
+        outline.path = CGPath(rect: outline.bounds.insetBy(dx: 0.5, dy: 0.5), transform: nil)
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            outline.strokeColor = InterfaceStyle.selectionOutline.cgColor
+        }
+        CATransaction.commit()
+    }
+}
+
+@MainActor
 private final class AnnotationTextView: NSTextView {
     var onCommit: (() -> Void)?
     var onCancel: (() -> Void)?
+
+    override func didChangeText() {
+        super.didChangeText()
+        guard let scroll = enclosingScrollView as? AnnotationTextScrollView,
+              let layout = textLayoutManager, let content = layout.textContentManager else { return }
+
+        // TextKit measures wrapped lines and marked text with the same width used during editing.
+        layout.ensureLayout(for: content.documentRange)
+        let textHeight = ceil(layout.usageBoundsForTextContainer.maxY + textContainerInset.height * 2)
+        let height = max(scroll.minimumHeight, textHeight)
+        // AppKit derives the document view's minimum size from the viewport.
+        scroll.setFrameSize(NSSize(width: scroll.frame.width, height: min(height, scroll.maximumHeight)))
+        setFrameSize(NSSize(width: frame.width, height: height))
+        scrollRangeToVisible(selectedRange())
+    }
 
     override func keyDown(with event: NSEvent) {
         if !hasMarkedText() {
