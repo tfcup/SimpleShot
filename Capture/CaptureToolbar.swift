@@ -57,11 +57,14 @@ final class CaptureToolbar: InterfaceSurface {
             }
             let button = makeButton(action, symbol: symbol, title: title, hint: hint, prominent: action == primaryAction)
             if button.image != nil {
-                button.widthAnchor.constraint(equalToConstant: 36).isActive = true
+                let iconButtonSize: CGFloat = 26
+                button.imageScaling = .scaleNone
+                button.widthAnchor.constraint(equalToConstant: iconButtonSize).isActive = true
+                button.heightAnchor.constraint(equalToConstant: iconButtonSize).isActive = true
             } else {
                 button.widthAnchor.constraint(greaterThanOrEqualToConstant: 36).isActive = true
+                button.heightAnchor.constraint(equalToConstant: 36).isActive = true
             }
-            button.heightAnchor.constraint(equalToConstant: 36).isActive = true
             actions.addArrangedSubview(button)
         }
 
@@ -147,7 +150,7 @@ final class CaptureToolbar: InterfaceSurface {
             button.image = addTextIcon()
             button.imagePosition = .imageOnly
         } else if let symbol, let image = NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
-            button.image = image.withSymbolConfiguration(.init(pointSize: 17, weight: .medium))
+            button.image = image.withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
             button.imagePosition = .imageOnly
         } else {
             button.title = title
@@ -171,12 +174,12 @@ final class CaptureToolbar: InterfaceSurface {
 
     private func addTextIcon() -> NSImage {
         // Draw the design's two T shapes directly so the glyph is identical in every language.
-        let icon = NSImage(size: CGSize(width: 18, height: 18), flipped: true) { _ in
+        let icon = NSImage(size: CGSize(width: 16, height: 16), flipped: true) { _ in
             NSColor.black.setFill()
-            CGRect(x: 1, y: 3, width: 11, height: 2).fill()
-            CGRect(x: 5.5, y: 5, width: 2, height: 10).fill()
-            CGRect(x: 10, y: 7, width: 7, height: 2).fill()
-            CGRect(x: 12.5, y: 9, width: 2, height: 6).fill()
+            CGRect(x: 1, y: 3, width: 10, height: 2).fill()
+            CGRect(x: 5, y: 5, width: 2, height: 8).fill()
+            CGRect(x: 9, y: 6, width: 6, height: 2).fill()
+            CGRect(x: 11, y: 8, width: 2, height: 5).fill()
             return true
         }
         icon.isTemplate = true

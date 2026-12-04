@@ -37,6 +37,17 @@ final class CaptureWindow: NSWindow {
         surface.onTextCopied = { [weak self] in self?.finish() }
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        surface.refreshCursor()
+    }
+
+    func beginInteraction() {
+        makeKeyAndOrderFront(nil)
+        // The overlay can appear before activation completes, with the pointer still stationary.
+        surface.refreshCursor()
+    }
+
     override func sendEvent(_ event: NSEvent) {
         guard savePanel == nil else { return }
         // NSTextView and its input method receive all keystrokes while editing an annotation.
@@ -251,6 +262,14 @@ private final class CaptureSurface: NSView {
         updateCursor(at: convert(event.locationInWindow, from: nil))
     }
 
+    func refreshCursor() {
+        guard let window else { return }
+        let point = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        if bounds.contains(point) {
+            updateCursor(at: point)
+        }
+    }
+
     private func updateCursor(at point: CGPoint) {
         // The toolbar can sit inside the selection, above the drawing and Live Text views.
         if !toolbar.isHidden && toolbar.frame.contains(point) {
@@ -315,7 +334,7 @@ private final class CaptureSurface: NSView {
         if isSelectingText { stopTextSelection() } else { cancelOCR() }
         canvas.tool = tool
         showSelectionStatus()
-        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
+        refreshCursor()
         needsDisplay = true
     }
 
@@ -374,7 +393,7 @@ private final class CaptureSurface: NSView {
     func stopTextSelection() {
         textSelection.stop()
         showSelectionStatus()
-        if let window { updateCursor(at: convert(window.mouseLocationOutsideOfEventStream, from: nil)) }
+        refreshCursor()
         needsDisplay = true
     }
 

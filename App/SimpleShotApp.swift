@@ -1,42 +1,47 @@
 import AppKit
 import OSLog
-import SwiftUI
 
 @main
-struct SimpleShotApp: App {
-    @NSApplicationDelegateAdaptor(AppController.self) private var controller
-
-    var body: some Scene {
-        MenuBarExtra("SimpleShot", systemImage: "viewfinder") {
-            CaptureMenu(controller: controller)
-        }
-        Settings {
-            SettingsView(settings: controller.settings, onShortcut: controller.registerShortcut,
-                         onRecordingChange: controller.setShortcutRecording)
-        }
-    }
-}
-
-private struct CaptureMenu: View {
-    let controller: AppController
-    @Environment(\.openSettings) private var openSettings
-
-    var body: some View {
-        Button("截图") { controller.startCapture() }
-        Button("设置…") {
-            NSApp.activate()
-            openSettings()
-        }
-        .keyboardShortcut(",")
-        Divider()
-        Button("退出 SimpleShot") { NSApp.terminate(nil) }
-            .keyboardShortcut("q")
-    }
-}
-
 @MainActor
-final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+    private enum MenuAction {
+        case capture, settings
+    }
+
+    static func main() {
+        let application = NSApplication.shared
+        let controller = AppController()
+        application.delegate = controller
+        withExtendedLifetime(controller) { application.run() }
+    }
+
     let settings = AppSettings()
+    private lazy var settingsWindowController: NSWindowController = {
+        let splitView = SettingsView.makeSplitView(settings: settings, onShortcut: { [weak self] shortcut in
+            self?.registerShortcut(shortcut) ?? false
+        }, onRecordingChange: { [weak self] recording in
+            self?.setShortcutRecording(recording)
+        })
+        let initialSize = NSSize(width: 720, height: 540)
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: initialSize),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                              backing: .buffered, defer: false)
+        window.contentViewController = splitView
+        window.title = "SimpleShot"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = NSSize(width: 600, height: 400)
+        // Installing the split controller can resize the window to its preferred frame.
+        window.setContentSize(initialSize)
+        window.center()
+        return NSWindowController(window: window)
+    }()
+    private var statusItem: NSStatusItem?
+    private var isStatusMenuOpen = false
+    private var pendingMenuAction: MenuAction?
+    private weak var settingsAwaitingActivation: NSWindow?
     private let hotkey = HotkeyManager()
     private let signposter = OSSignposter(subsystem: "local.personal.simpleshot", category: "Capture")
     private var captureTask: Task<Void, Never>?
@@ -49,7 +54,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var isPresentingPermission = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installStatusMenu()
         _ = registerShortcut(settings.shortcut)
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        let window = settingsAwaitingActivation
+        settingsAwaitingActivation = nil
+        if let window, window.isVisible, !window.isMiniaturized {
+            window.makeKeyAndOrderFront(nil)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -57,6 +71,56 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         captureTask?.cancel()
         finishCapture()
         for panel in pinnedPanels { panel.close() }
+    }
+
+    private func installStatusMenu() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "SimpleShot")
+
+        let menu = NSMenu()
+        menu.delegate = self
+        let capture = NSMenuItem(title: String(localized: "截图"), action: #selector(captureFromMenu), keyEquivalent: "")
+        capture.target = self
+        menu.addItem(capture)
+        let settings = NSMenuItem(title: String(localized: "设置…"), action: #selector(settingsFromMenu), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
+        menu.addItem(.separator())
+        let quit = NSMenuItem(title: String(localized: "退出 SimpleShot"), action: #selector(NSApplication.terminate(_:)),
+                              keyEquivalent: "q")
+        quit.target = NSApp
+        menu.addItem(quit)
+        item.menu = menu
+        statusItem = item
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        isStatusMenuOpen = true
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        isStatusMenuOpen = false
+        if let action = pendingMenuAction {
+            pendingMenuAction = nil
+            runMenuAction(action)
+        }
+    }
+
+    @objc private func captureFromMenu() { runMenuAction(.capture) }
+    @objc private func settingsFromMenu() { runMenuAction(.settings) }
+
+    private func runMenuAction(_ action: MenuAction) {
+        if isStatusMenuOpen {
+            pendingMenuAction = action
+            return
+        }
+        // Leave the native menu callback before requesting a different window or cursor.
+        Task { @MainActor in
+            switch action {
+            case .capture: startCapture()
+            case .settings: showSettings()
+            }
+        }
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -90,6 +154,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
         isRecordingShortcut = recording
     }
 
+    private func showSettings() {
+        guard let window = settingsWindowController.window else { return }
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        if NSApp.isActive {
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            // Showing a window can precede the asynchronous application activation.
+            settingsAwaitingActivation = window
+            window.orderFrontRegardless()
+            NSApp.activate()
+        }
+    }
+
     func startCapture() {
         guard !isRecordingShortcut, !isPresentingPermission, captureTask == nil, windows.isEmpty else { return }
         guard CGPreflightScreenCaptureAccess() else {
@@ -102,8 +179,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
             showAlert(String(localized: "无法截图"), detail: String(localized: "未找到可用的显示器。"))
             return
         }
-        let pointer = NSEvent.mouseLocation
-        let preferredDisplay = screens.first { $0.frame.contains(pointer) }?.id
         let frontmost = NSWorkspace.shared.frontmostApplication
         sessionScreens = screens
         let interval = signposter.beginInterval("Capture to overlay")
@@ -118,7 +193,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 try Task.checkCancellation()
                 let current = CaptureScreen.current()
                 guard CaptureScreen.sameLayout(screens, current) else { return }
-                presentCapture(snapshots, currentScreens: current, preferredDisplay: preferredDisplay, previousApp: frontmost)
+                presentCapture(snapshots, currentScreens: current, previousApp: frontmost)
             } catch {
                 if !Task.isCancelled {
                     showAlert(String(localized: "无法截图"), detail: error.localizedDescription)
@@ -128,9 +203,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     private func presentCapture(_ snapshots: [DisplaySnapshot], currentScreens: [CaptureScreen],
-                                preferredDisplay: CGDirectDisplayID?, previousApp: NSRunningApplication?) {
+                                previousApp: NSRunningApplication?) {
         self.previousApp = previousApp
-        var preferred: CaptureWindow?
         windows = snapshots.map { snapshot in
             let screen = currentScreens.first { $0.id == snapshot.screen.id } ?? snapshot.screen
             let overlay = CaptureWindow(screenFrame: screen.frame, snapshot: snapshot.image,
@@ -140,13 +214,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if let overlay { self?.lockCapture(to: overlay) }
             }
             overlay.onPin = { [weak self] image, frame in self?.pinCapture(image, in: frame) }
-            if snapshot.screen.id == preferredDisplay { preferred = overlay }
             return overlay
         }
 
+        settingsAwaitingActivation = nil
         NSApp.activate()
         for window in windows { window.orderFrontRegardless() }
-        (preferred ?? windows.first)?.makeKeyAndOrderFront(nil)
+        let pointer = NSEvent.mouseLocation
+        let preferred = windows.first { $0.frame.contains(pointer) }
+        (preferred ?? windows.first)?.beginInteraction()
     }
 
     private func lockCapture(to active: CaptureWindow) {

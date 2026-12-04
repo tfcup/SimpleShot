@@ -1,7 +1,8 @@
+import AppKit
 import SwiftUI
 
 struct SettingsView: View {
-    private enum Pane: String, CaseIterable {
+    fileprivate enum Pane: String, CaseIterable {
         case general, capture, annotation, ocr, about
 
         var title: LocalizedStringResource {
@@ -25,60 +26,79 @@ struct SettingsView: View {
         }
     }
 
+    @Observable
+    fileprivate final class Navigation {
+        var pane: Pane? = .general
+    }
+
+    private struct Sidebar: View {
+        @Bindable var navigation: Navigation
+
+        var body: some View {
+            List(selection: $navigation.pane) {
+                ForEach(Pane.allCases, id: \.self) { pane in
+                    Label(String(localized: pane.title), systemImage: pane.symbol)
+                        .tag(pane)
+                }
+            }
+            .listStyle(.sidebar)
+            .scrollContentBackground(.hidden)
+        }
+    }
+
     @Bindable var settings: AppSettings
     let onShortcut: (CaptureShortcut) -> Bool
     let onRecordingChange: (Bool) -> Void
-    private var page = SwiftUI.State<Pane?>(wrappedValue: .general)
+    private let navigation: Navigation
     private var screenRecordingAllowed = SwiftUI.State(wrappedValue: CGPreflightScreenCaptureAccess())
 
+    static func makeSplitView(settings: AppSettings, onShortcut: @escaping (CaptureShortcut) -> Bool,
+                              onRecordingChange: @escaping (Bool) -> Void) -> NSSplitViewController {
+        let navigation = Navigation()
+        let sidebarHost = NSHostingController(rootView: Sidebar(navigation: navigation))
+        let contentHost = NSHostingController(rootView: SettingsView(settings: settings, onShortcut: onShortcut,
+                                                                     onRecordingChange: onRecordingChange,
+                                                                     navigation: navigation))
+        // AppKit sizes the panes and keeps their controls within the window's unobscured areas.
+        sidebarHost.sizingOptions = []
+        contentHost.sizingOptions = []
+        let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
+        sidebar.minimumThickness = 180
+        sidebar.maximumThickness = 220
+        sidebar.holdingPriority = .defaultHigh
+        sidebar.canCollapse = false
+
+        let content = NSSplitViewItem(viewController: contentHost)
+        content.automaticallyAdjustsSafeAreaInsets = true
+
+        let controller = NSSplitViewController()
+        controller.splitView.isVertical = true
+        controller.splitView.dividerStyle = .thin
+        controller.addSplitViewItem(sidebar)
+        controller.addSplitViewItem(content)
+        return controller
+    }
+
     var body: some View {
-        NavigationSplitView {
-            List(Pane.allCases, id: \.self, selection: page.projectedValue) { pane in
-                Label {
-                    Text(String(localized: pane.title))
-                        .foregroundStyle(Color(nsColor: InterfaceStyle.text))
-                } icon: {
-                    Image(systemName: pane.symbol)
-                        .symbolRenderingMode(.monochrome)
-                        .foregroundStyle(Color(nsColor: InterfaceStyle.secondaryText))
+        let pane = navigation.pane ?? .general
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(String(localized: pane.title))
+                    .font(.system(size: 20, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                switch pane {
+                case .general: general
+                case .capture: capture
+                case .annotation: annotation
+                case .ocr: ocr
+                case .about: about
                 }
-                .font(.system(size: 14, weight: .medium))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .listRowSeparator(.hidden)
-                .tag(pane)
             }
-            .listStyle(.inset)
-            .alternatingRowBackgrounds(.disabled)
-            .scrollContentBackground(.hidden)
-            .background(Color(nsColor: InterfaceStyle.sidebar))
-            .navigationSplitViewColumnWidth(200)
-        } detail: {
-            let pane = page.wrappedValue ?? .general
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(String(localized: pane.title))
-                        .font(.system(size: 20, weight: .semibold))
-                        .accessibilityAddTraits(.isHeader)
-                    Rectangle()
-                        .fill(Color(nsColor: InterfaceStyle.border))
-                        .frame(height: 1)
-                        .accessibilityHidden(true)
-                    switch pane {
-                    case .general: general
-                    case .capture: capture
-                    case .annotation: annotation
-                    case .ocr: ocr
-                    case .about: about
-                    }
-                }
-                .padding(24)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .background(Color(nsColor: InterfaceStyle.surface))
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .tint(Color(nsColor: InterfaceStyle.primary))
-        .frame(minWidth: 660, idealWidth: 768, minHeight: 420, idealHeight: 520)
         .onAppear(perform: refreshPermission)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshPermission()
@@ -164,12 +184,33 @@ struct SettingsView: View {
     }
 
     private var about: some View {
-        settingsCard("SimpleShot") {
-            if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                LabeledContent("版本", value: version)
-            }
-            if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
-                LabeledContent("构建号", value: build)
+        settingsCard {
+            HStack(spacing: 12) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 44, height: 44)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("SimpleShot")
+                        .font(.system(size: 15, weight: .semibold))
+                    Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 2) {
+                        if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                            GridRow {
+                                Text("版本")
+                                Text(version).monospacedDigit()
+                            }
+                        }
+                        if let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String {
+                            GridRow {
+                                Text("构建号")
+                                Text(build).monospacedDigit()
+                            }
+                        }
+                    }
+                    .font(.system(size: 12))
+                    .foregroundStyle(Color(nsColor: InterfaceStyle.secondaryText))
+                }
             }
             Text("截图和文字识别在本机完成。只有主动保存时才会创建图片文件。")
                 .foregroundStyle(.secondary)
@@ -177,13 +218,15 @@ struct SettingsView: View {
         }
     }
 
-    private func settingsCard<Content: View>(_ title: LocalizedStringResource,
+    private func settingsCard<Content: View>(_ title: LocalizedStringResource? = nil,
                                              @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(String(localized: title))
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(nsColor: InterfaceStyle.text))
-                .accessibilityAddTraits(.isHeader)
+            if let title {
+                Text(String(localized: title))
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color(nsColor: InterfaceStyle.text))
+                    .accessibilityAddTraits(.isHeader)
+            }
             content()
         }
         .padding(16)
