@@ -64,14 +64,16 @@ struct SettingsView: View {
         contentHost.sizingOptions = []
         let sidebar = NSSplitViewItem(sidebarWithViewController: sidebarHost)
         sidebar.minimumThickness = 180
-        sidebar.maximumThickness = 220
-        sidebar.holdingPriority = .defaultHigh
+        sidebar.maximumThickness = 280
+        sidebar.preferredThicknessFraction = 0.28
+        sidebar.holdingPriority = .defaultLow
         sidebar.canCollapse = false
 
         let content = NSSplitViewItem(viewController: contentHost)
+        content.minimumThickness = 400
         content.automaticallyAdjustsSafeAreaInsets = true
 
-        let controller = NSSplitViewController()
+        let controller = SettingsSplitViewController()
         controller.splitView.isVertical = true
         controller.splitView.dividerStyle = .thin
         controller.addSplitViewItem(sidebar)
@@ -239,6 +241,28 @@ struct SettingsView: View {
 
     private func refreshPermission() {
         screenRecordingAllowed.wrappedValue = CGPreflightScreenCaptureAccess()
+    }
+}
+
+@MainActor
+private final class SettingsSplitViewController: NSSplitViewController {
+    private var previousSplitWidth: CGFloat = 0
+
+    override func viewDidLayout() {
+        super.viewDidLayout()
+        guard splitViewItems.count == 2 else { return }
+
+        let width = splitView.bounds.width
+        let available = width - splitView.dividerThickness
+        let sidebar = splitViewItems[0]
+        let detail = splitViewItems[1]
+        guard width != previousSplitWidth, available >= sidebar.minimumThickness + detail.minimumThickness else { return }
+        previousSplitWidth = width
+
+        // Reposition the divider on window resize so a manual drag can set the width between resizes.
+        let maximum = min(sidebar.maximumThickness, available - detail.minimumThickness)
+        let preferred = width * sidebar.preferredThicknessFraction
+        splitView.setPosition(min(max(preferred, sidebar.minimumThickness), maximum), ofDividerAt: 0)
     }
 }
 

@@ -75,7 +75,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     private func installStatusMenu() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "SimpleShot")
+        if let icon = NSApp.applicationIconImage.copy() as? NSImage {
+            icon.size = NSSize(width: 20, height: 20)
+            icon.isTemplate = false
+            icon.accessibilityDescription = "SimpleShot"
+            item.button?.image = icon
+        }
 
         let menu = NSMenu()
         menu.delegate = self
