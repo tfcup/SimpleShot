@@ -9,7 +9,8 @@ final class CaptureToolbar: InterfaceSurface {
     var onAction: ((Action) -> Void)?
     var onStyleChange: ((Annotation.Style) -> Void)?
 
-    private let stack = NSStackView()
+    private let actions = NSStackView()
+    private let options = NSStackView()
     private let color = NSPopUpButton()
     private let lineWidth = NSPopUpButton()
     private let fontSize = NSPopUpButton()
@@ -21,7 +22,6 @@ final class CaptureToolbar: InterfaceSurface {
     init(editsPinnedImage: Bool = false) {
         super.init(cornerRadius: InterfaceStyle.panelRadius, castsShadow: true)
 
-        let actions = NSStackView()
         actions.spacing = 4
         actions.detachesHiddenViews = true
         var items: [(Action, String?, LocalizedStringResource, String?)] = [
@@ -68,7 +68,6 @@ final class CaptureToolbar: InterfaceSurface {
             actions.addArrangedSubview(button)
         }
 
-        let options = NSStackView()
         options.spacing = 4
         options.detachesHiddenViews = true
         for item in Annotation.Color.allCases { color.addItem(withTitle: String(localized: item.title)) }
@@ -85,19 +84,14 @@ final class CaptureToolbar: InterfaceSurface {
         let commitText = makeButton(.commitText, symbol: nil, title: "完成文字", hint: "⌘Enter")
         options.addArrangedSubview(commitText)
 
-        stack.orientation = .vertical
-        stack.alignment = .trailing
-        stack.spacing = 4
-        stack.detachesHiddenViews = true
+        addSubview(actions)
+        addSubview(options)
+        status.isHidden = true
         if editsPinnedImage {
             status.font = .systemFont(ofSize: 12)
             status.textColor = InterfaceStyle.secondaryText
-            status.isHidden = true
-            stack.addArrangedSubview(status)
+            addSubview(status)
         }
-        stack.addArrangedSubview(actions)
-        stack.addArrangedSubview(options)
-        addSubview(stack)
     }
 
     required init?(coder: NSCoder) { nil }
@@ -133,13 +127,27 @@ final class CaptureToolbar: InterfaceSurface {
         lineWidth.isHidden = color.isHidden || tool == .text
         fontSize.isHidden = color.isHidden || tool != .text
 
-        if let options = stack.arrangedSubviews.last as? NSStackView {
-            options.isHidden = color.isHidden && !isOCR && !editing
-        }
-        let size = stack.fittingSize
+        options.isHidden = color.isHidden && !isOCR && !editing
+        layoutRows()
+    }
+
+    private func layoutRows() {
+        let rows: [NSView] = [options, actions, status]
+        let visibleRows = rows.filter { !$0.isHidden }.map { (view: $0, size: $0.fittingSize) }
+        let rowSpacing: CGFloat = 4
         let inset: CGFloat = 4
-        setFrameSize(CGSize(width: size.width + inset * 2, height: size.height + inset * 2))
-        stack.frame = CGRect(x: inset, y: inset, width: size.width, height: size.height)
+        let width = visibleRows.map { $0.size.width }.max() ?? 0
+        let height = visibleRows.reduce(0) { $0 + $1.size.height }
+            + CGFloat(visibleRows.count - 1) * rowSpacing
+        setFrameSize(CGSize(width: width + inset * 2, height: height + inset * 2))
+
+        // Lay out from the bottom so every row shares the same right edge after its contents change.
+        let rightEdge = bounds.maxX - inset
+        var y = inset
+        for row in visibleRows {
+            row.view.frame = CGRect(origin: CGPoint(x: rightEdge - row.size.width, y: y), size: row.size)
+            y += row.size.height + rowSpacing
+        }
     }
 
     private func makeButton(_ action: Action, symbol: String?, title resource: LocalizedStringResource,
