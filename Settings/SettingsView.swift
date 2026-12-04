@@ -49,15 +49,18 @@ struct SettingsView: View {
     @Bindable var settings: AppSettings
     let onShortcut: (CaptureShortcut) -> Bool
     let onRecordingChange: (Bool) -> Void
+    let onMenuBarVisibilityChange: @MainActor (Bool) -> Void
     private let navigation: Navigation
     private var screenRecordingAllowed = SwiftUI.State(wrappedValue: CGPreflightScreenCaptureAccess())
 
     static func makeSplitView(settings: AppSettings, onShortcut: @escaping (CaptureShortcut) -> Bool,
-                              onRecordingChange: @escaping (Bool) -> Void) -> NSSplitViewController {
+                              onRecordingChange: @escaping (Bool) -> Void,
+                              onMenuBarVisibilityChange: @escaping @MainActor (Bool) -> Void) -> NSSplitViewController {
         let navigation = Navigation()
         let sidebarHost = NSHostingController(rootView: Sidebar(navigation: navigation))
         let contentHost = NSHostingController(rootView: SettingsView(settings: settings, onShortcut: onShortcut,
                                                                      onRecordingChange: onRecordingChange,
+                                                                     onMenuBarVisibilityChange: onMenuBarVisibilityChange,
                                                                      navigation: navigation))
         // AppKit sizes the panes and keeps their controls within the window's unobscured areas.
         sidebarHost.sizingOptions = []
@@ -105,6 +108,14 @@ struct SettingsView: View {
 
     private var general: some View {
         Group {
+            settingsCard("菜单栏") {
+                Toggle("在菜单栏显示图标", isOn: Binding(
+                    get: { settings.showsMenuBarIcon }, set: onMenuBarVisibilityChange
+                ))
+                Text("隐藏图标后，可以从 Finder 的「应用程序」或 Spotlight 打开 SimpleShot 进入设置。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
             settingsCard("快捷键") {
                 LabeledContent("截图快捷键") {
                     ShortcutRecorder(shortcut: settings.shortcut, onRecord: onShortcut, onInvalid: {

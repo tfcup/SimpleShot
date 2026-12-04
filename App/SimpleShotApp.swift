@@ -21,6 +21,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             self?.registerShortcut(shortcut) ?? false
         }, onRecordingChange: { [weak self] recording in
             self?.setShortcutRecording(recording)
+        }, onMenuBarVisibilityChange: { [weak self] visible in
+            self?.setMenuBarIconVisibility(visible)
         })
         let initialSize = NSSize(width: 720, height: 540)
         let window = SettingsWindow(contentRect: NSRect(origin: .zero, size: initialSize),
@@ -56,6 +58,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusMenu()
         _ = registerShortcut(settings.shortcut)
+        if !settings.showsMenuBarIcon { showSettings() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard !settings.showsMenuBarIcon else { return true }
+        showSettings()
+        return false
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
@@ -87,9 +96,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         let capture = NSMenuItem(title: String(localized: "截图"), action: #selector(captureFromMenu), keyEquivalent: "")
         capture.target = self
         menu.addItem(capture)
-        let settings = NSMenuItem(title: String(localized: "设置…"), action: #selector(settingsFromMenu), keyEquivalent: ",")
-        settings.target = self
-        menu.addItem(settings)
+        let settingsItem = NSMenuItem(title: String(localized: "设置…"), action: #selector(settingsFromMenu), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: String(localized: "退出 SimpleShot"), action: #selector(NSApplication.terminate(_:)),
                               keyEquivalent: "q")
@@ -97,6 +106,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         menu.addItem(quit)
         item.menu = menu
         statusItem = item
+        item.isVisible = settings.showsMenuBarIcon
+    }
+
+    private func setMenuBarIconVisibility(_ visible: Bool) {
+        settings.showsMenuBarIcon = visible
+        statusItem?.isVisible = visible
     }
 
     func menuWillOpen(_ menu: NSMenu) {

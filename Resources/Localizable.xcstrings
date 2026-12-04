@@ -151,6 +151,16 @@
         }
       }
     },
+    "在菜单栏显示图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Icon in Menu Bar"
+          }
+        }
+      }
+    },
     "复制全文": {
       "localizations": {
         "en": {
@@ -731,6 +741,16 @@
         }
       }
     },
+    "菜单栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu Bar"
+          }
+        }
+      }
+    },
     "蓝色": {
       "localizations": {
         "en": {
@@ -907,6 +927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pin to Desktop"
+          }
+        }
+      }
+    },
+    "隐藏图标后，可以从 Finder 的「应用程序」或 Spotlight 打开 SimpleShot 进入设置。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When the icon is hidden, open SimpleShot from Applications in Finder or from Spotlight to access Settings."
           }
         }
       }

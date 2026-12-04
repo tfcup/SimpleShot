@@ -18,11 +18,15 @@ final class AppSettings {
     private enum Key {
         static let shortcut = "captureShortcut"
         static let preferences = "capturePreferences"
+        static let showsMenuBarIcon = "showsMenuBarIcon"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var shortcut: CaptureShortcut
     var shortcutMessage: String?
+    var showsMenuBarIcon: Bool {
+        didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
+    }
     var capture: CapturePreferences {
         didSet {
             defaults.set([
@@ -40,6 +44,7 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        showsMenuBarIcon = defaults.object(forKey: Key.showsMenuBarIcon) as? Bool ?? true
         let savedShortcut = defaults.dictionary(forKey: Key.shortcut)
         if let code = savedShortcut?["keyCode"] as? Int,
            let mask = savedShortcut?["modifiers"] as? UInt,
