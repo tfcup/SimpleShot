@@ -1,5 +1,6 @@
 import AppKit
 import Observation
+import ServiceManagement
 
 struct CapturePreferences {
     static let opacityRange = 0.0...0.9
@@ -24,6 +25,8 @@ final class AppSettings {
     @ObservationIgnored private let defaults: UserDefaults
     private(set) var shortcut: CaptureShortcut
     var shortcutMessage: String?
+    private(set) var loginItemStatus: SMAppService.Status = .notRegistered
+    private(set) var loginItemMessage: String?
     var showsMenuBarIcon: Bool {
         didSet { defaults.set(showsMenuBarIcon, forKey: Key.showsMenuBarIcon) }
     }
@@ -81,6 +84,30 @@ final class AppSettings {
     func saveRegisteredShortcut(_ shortcut: CaptureShortcut) {
         self.shortcut = shortcut
         defaults.set(["keyCode": Int(shortcut.keyCode), "modifiers": shortcut.modifiers.rawValue], forKey: Key.shortcut)
+    }
+
+    func refreshLoginItemStatus() {
+        let status = SMAppService.mainApp.status
+        guard loginItemStatus != status else { return }
+        loginItemStatus = status
+        loginItemMessage = nil
+    }
+
+    /// Reflect the system's registration state even when a change fails or needs approval.
+    func setLaunchAtLogin(_ enabled: Bool) {
+        let service = SMAppService.mainApp
+        loginItemMessage = nil
+        defer { loginItemStatus = service.status }
+
+        do {
+            if enabled {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            loginItemMessage = String(localized: "无法更改登录项 · \(error.localizedDescription)")
+        }
     }
 
     static let screenRecordingSettings = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!

@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -103,18 +104,33 @@ struct SettingsView: View {
         .onAppear(perform: refreshPermission)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshPermission()
+            settings.refreshLoginItemStatus()
         }
     }
 
     private var general: some View {
         Group {
-            settingsCard("菜单栏") {
+            settingsCard("启动与菜单栏") {
                 Toggle("在菜单栏显示图标", isOn: Binding(
                     get: { settings.showsMenuBarIcon }, set: onMenuBarVisibilityChange
                 ))
                 Text("隐藏图标后，可以从 Finder 的「应用程序」或 Spotlight 打开 SimpleShot 进入设置。")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                Toggle("登录时启动", isOn: Binding(
+                    get: { settings.loginItemStatus == .enabled }, set: settings.setLaunchAtLogin
+                ))
+                .disabled(settings.loginItemStatus == .requiresApproval)
+                if settings.loginItemStatus == .requiresApproval {
+                    Text("在系统设置中允许 SimpleShot 登录时启动。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Button("打开登录项设置", action: SMAppService.openSystemSettingsLoginItems)
+                }
+                if let message = settings.loginItemMessage {
+                    Label(message, systemImage: "exclamationmark.circle")
+                        .foregroundStyle(.red)
+                }
             }
             settingsCard("快捷键") {
                 LabeledContent("截图快捷键") {

@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import OSLog
 
 @main
@@ -58,7 +59,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     func applicationDidFinishLaunching(_ notification: Notification) {
         installStatusMenu()
         _ = registerShortcut(settings.shortcut)
-        if !settings.showsMenuBarIcon { showSettings() }
+        guard !settings.showsMenuBarIcon else { return }
+
+        // Read the login marker while AppKit is handling the launch Apple event.
+        let event = NSAppleEventManager.shared().currentAppleEvent
+        let launchReason = event?.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+        let launchedAtLogin = event?.eventID == AEEventID(kAEOpenApplication)
+            && launchReason == OSType(keyAELaunchedAsLogInItem)
+        if !launchedAtLogin { showSettings() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -176,6 +184,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     private func showSettings() {
         guard let window = settingsWindowController.window else { return }
+        settings.refreshLoginItemStatus()
         if window.isMiniaturized { window.deminiaturize(nil) }
         if !NSApp.isActive {
             settingsAwaitingActivation = window

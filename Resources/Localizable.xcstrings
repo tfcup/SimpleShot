@@ -141,12 +141,32 @@
         }
       }
     },
+    "启动与菜单栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Startup & Menu Bar"
+          }
+        }
+      }
+    },
     "在 GitHub 查看发布版本": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "View Releases on GitHub"
+          }
+        }
+      }
+    },
+    "在系统设置中允许 SimpleShot 登录时启动。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow SimpleShot to open at login in System Settings."
           }
         }
       }
@@ -341,6 +361,16 @@
         }
       }
     },
+    "打开登录项设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Login Items Settings"
+          }
+        }
+      }
+    },
     "拖动框选区域 · Esc 取消": {
       "localizations": {
         "en": {
@@ -437,6 +467,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn’t Take Screenshot"
+          }
+        }
+      }
+    },
+    "无法更改登录项 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t change the login item: %@"
           }
         }
       }
@@ -631,6 +671,16 @@
         }
       }
     },
+    "登录时启动": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open at Login"
+          }
+        }
+      }
+    },
     "白色": {
       "localizations": {
         "en": {
@@ -737,16 +787,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "English"
-          }
-        }
-      }
-    },
-    "菜单栏": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Menu Bar"
           }
         }
       }
