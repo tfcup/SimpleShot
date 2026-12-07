@@ -17,9 +17,9 @@ struct CaptureShortcut: Equatable {
     init?(code: Int, modifiers: NSEvent.ModifierFlags) {
         guard (0...127).contains(code), modifiers.isSubset(of: Self.supportedModifiers) else { return nil }
         let key = UInt16(code)
-        // Keep simple typing and the common single-Command editing shortcuts available to other apps.
-        guard Self.functionKeys.contains(key) || !modifiers.intersection([.control, .option]).isEmpty
-                || modifiers.contains([.command, .shift]) else { return nil }
+        // Ordinary keys need a modifier other than Shift so typing stays available to other apps.
+        guard Self.functionKeys.contains(key)
+                || !modifiers.intersection([.control, .option, .command]).isEmpty else { return nil }
         keyCode = key
         self.modifiers = modifiers
     }

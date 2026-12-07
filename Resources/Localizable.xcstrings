@@ -841,12 +841,12 @@
         }
       }
     },
-    "请使用功能键，或带 Control、Option、Shift+Command 的组合。": {
+    "请使用功能键，或带 Control、Option、Command 的组合。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use a function key, or a combination with Control, Option, or Shift–Command."
+            "value": "Use a function key or a shortcut with Control, Option, or Command."
           }
         }
       }

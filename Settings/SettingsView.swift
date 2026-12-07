@@ -135,7 +135,7 @@ struct SettingsView: View {
             settingsCard("快捷键") {
                 LabeledContent("截图快捷键") {
                     ShortcutRecorder(shortcut: settings.shortcut, onRecord: onShortcut, onInvalid: {
-                        settings.shortcutMessage = String(localized: "请使用功能键，或带 Control、Option、Shift+Command 的组合。")
+                        settings.shortcutMessage = String(localized: "请使用功能键，或带 Control、Option、Command 的组合。")
                     }, onRecordingChange: { isRecording in
                         if isRecording { settings.shortcutMessage = nil }
                         onRecordingChange(isRecording)
